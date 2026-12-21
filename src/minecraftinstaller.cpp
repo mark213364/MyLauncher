@@ -52,7 +52,7 @@ static bool extractWindowsNatives(const QString &archivePath, const QString &des
         if (errorMessage) *errorMessage = "Не удалось создать папку нативных библиотек.";
         return false;
     }
-    QTemporaryFile script(QDir::temp().filePath("mylauncher-extract-XXXXXX.ps1"));
+    QTemporaryFile script(QDir(QDir::tempPath()).filePath("mylauncher-extract-XXXXXX.ps1"));
     if (!script.open()) {
         if (errorMessage) *errorMessage = "Не удалось подготовить распаковщик ZIP.";
         return false;
