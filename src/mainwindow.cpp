@@ -1,6 +1,7 @@
 #include "mainwindow.h"
 #include "systeminfo.h"
 
+#include <QDesktopServices>
 #include <QDir>
 #include <QFile>
 #include <QFrame>
@@ -10,7 +11,20 @@
 #include <QMessageBox>
 #include <QPushButton>
 #include <QStackedWidget>
+#include <QUrl>
 #include <QVBoxLayout>
+
+static QString saveSystemReport(const SystemInfo &info)
+{
+    const QString reportPath = QDir(appDataDirectory()).filePath("system-info.txt");
+    QFile report(reportPath);
+    if (!report.open(QIODevice::WriteOnly | QIODevice::Text))
+        return QString();
+
+    report.write(info.report().toUtf8());
+    report.close();
+    return reportPath;
+}
 
 MainWindow::MainWindow(QWidget *parent)
     : QMainWindow(parent), pages(0), statusLabel(0)
@@ -64,11 +78,61 @@ MainWindow::MainWindow(QWidget *parent)
         "Здесь появится поддерживаемая авторизация игровых аккаунтов."));
     pages->addWidget(makePage("Серверы",
         "Здесь появится необязательный каталог серверов."));
-    pages->addWidget(makePage("Настройки",
-        "Настройки оформления, Java, памяти, загрузок и расположения данных."));
+
+    QWidget *settingsPage = new QWidget;
+    QVBoxLayout *settingsLayout = new QVBoxLayout(settingsPage);
+    settingsLayout->setContentsMargins(28, 28, 28, 28);
+    settingsLayout->setSpacing(12);
+
+    QLabel *settingsTitle = new QLabel("Настройки", settingsPage);
+    settingsTitle->setStyleSheet("font-size: 30px; font-weight: 700; color: white;");
+    settingsLayout->addWidget(settingsTitle);
+
+    QLabel *settingsDescription = new QLabel(
+        "Базовые инструменты приложения. Настройки оформления, Java и игровых профилей появятся на следующих этапах.",
+        settingsPage);
+    settingsDescription->setWordWrap(true);
+    settingsDescription->setStyleSheet("font-size: 15px; color: rgba(255,255,255,220);");
+    settingsLayout->addWidget(settingsDescription);
+    settingsLayout->addSpacing(12);
+
+    QPushButton *openDataButton = new QPushButton("Открыть папку данных MyLauncher", settingsPage);
+    QPushButton *refreshReportButton = new QPushButton("Обновить system-info.txt", settingsPage);
+    QPushButton *showReportButton = new QPushButton("Показать информацию о системе", settingsPage);
+    settingsLayout->addWidget(openDataButton, 0, Qt::AlignLeft);
+    settingsLayout->addWidget(refreshReportButton, 0, Qt::AlignLeft);
+    settingsLayout->addWidget(showReportButton, 0, Qt::AlignLeft);
+    settingsLayout->addStretch();
+    pages->addWidget(settingsPage);
 
     connect(nav, SIGNAL(currentRowChanged(int)),
             pages, SLOT(setCurrentIndex(int)));
+
+    connect(openDataButton, &QPushButton::clicked, this, []() {
+        const QString path = appDataDirectory();
+        if (!QDesktopServices::openUrl(QUrl::fromLocalFile(path))) {
+            QMessageBox::warning(0, "MyLauncher",
+                "Не удалось открыть папку данных:\n" + path);
+        }
+    });
+
+    connect(refreshReportButton, &QPushButton::clicked, this, [this]() {
+        const SystemInfo info = collectSystemInfo();
+        const QString path = saveSystemReport(info);
+        if (path.isEmpty()) {
+            QMessageBox::warning(this, "MyLauncher",
+                "Не удалось записать system-info.txt. Проверьте права доступа к папке данных.");
+            return;
+        }
+        statusLabel->setText("Отчёт системы обновлён");
+        QMessageBox::information(this, "MyLauncher",
+            "Отчёт обновлён:\n" + path);
+    });
+
+    connect(showReportButton, &QPushButton::clicked, this, []() {
+        const SystemInfo info = collectSystemInfo();
+        QMessageBox::information(0, "Информация о системе", info.report());
+    });
 
     QWidget *content = new QWidget(root);
     QVBoxLayout *contentLayout = new QVBoxLayout(content);
@@ -95,14 +159,11 @@ MainWindow::MainWindow(QWidget *parent)
         " border: 1px solid rgba(255,255,255,55); border-radius: 8px; padding: 10px 16px; }"
         "QPushButton:hover { background: rgba(255,255,255,55); }");
 
-    const SystemInfo info = collectSystemInfo();
-    const QString reportPath = QDir(appDataDirectory()).filePath("system-info.txt");
-    QFile report(reportPath);
-    if (report.open(QIODevice::WriteOnly | QIODevice::Text)) {
-        report.write(info.report().toUtf8());
-        report.close();
-    }
-    statusLabel->setToolTip("Отчёт системы: " + reportPath);
+    const QString reportPath = saveSystemReport(collectSystemInfo());
+    if (!reportPath.isEmpty())
+        statusLabel->setToolTip("Отчёт системы: " + reportPath);
+    else
+        statusLabel->setText("Alpha 0.1  |  Не удалось записать system-info.txt");
 }
 
 QWidget *MainWindow::makePage(const QString &title, const QString &description)
@@ -120,16 +181,6 @@ QWidget *MainWindow::makePage(const QString &title, const QString &description)
     body->setWordWrap(true);
     body->setStyleSheet("font-size: 15px; color: rgba(255,255,255,220);");
     v->addWidget(body);
-
-    if (title == "Добро пожаловать") {
-        QPushButton *button = new QPushButton("Проверить систему", page);
-        connect(button, &QPushButton::clicked, this, []() {
-            const SystemInfo info = collectSystemInfo();
-            QMessageBox::information(0, "Информация о системе", info.report());
-        });
-        v->addSpacing(18);
-        v->addWidget(button, 0, Qt::AlignLeft);
-    }
 
     v->addStretch();
     return page;
