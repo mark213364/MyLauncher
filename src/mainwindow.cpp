@@ -6,6 +6,7 @@
 #include <QDialogButtonBox>
 #include <QFileDialog>
 #include <QComboBox>
+#include <QColor>
 #include <QDir>
 #include <QFile>
 #include <QFrame>
@@ -114,6 +115,34 @@ MainWindow::MainWindow(QWidget *parent)
     themeBox->addItem("Sunset — фиолетовый", "sunset");
     themeBox->setMaximumWidth(300);
     settingsLayout->addWidget(themeBox, 0, Qt::AlignLeft);
+
+    QLabel *gradientColorsLabel = new QLabel("Пользовательские цвета (HEX)", settingsPage);
+    gradientColorsLabel->setStyleSheet("font-size: 15px; font-weight: 600; color: white;");
+    settingsLayout->addWidget(gradientColorsLabel);
+
+    QHBoxLayout *hexLayout = new QHBoxLayout;
+    QLineEdit *gradientStartEdit = new QLineEdit(settingsPage);
+    QLineEdit *gradientEndEdit = new QLineEdit(settingsPage);
+    gradientStartEdit->setPlaceholderText("#183B68");
+    gradientEndEdit->setPlaceholderText("#D9E3ED");
+    gradientStartEdit->setMaximumWidth(150);
+    gradientEndEdit->setMaximumWidth(150);
+    hexLayout->addWidget(new QLabel("Начало:", settingsPage));
+    hexLayout->addWidget(gradientStartEdit);
+    hexLayout->addWidget(new QLabel("Конец:", settingsPage));
+    hexLayout->addWidget(gradientEndEdit);
+    hexLayout->addStretch();
+    settingsLayout->addLayout(hexLayout);
+
+    QLabel *gradientDirectionLabel = new QLabel("Направление градиента", settingsPage);
+    gradientDirectionLabel->setStyleSheet("font-size: 15px; font-weight: 600; color: white;");
+    settingsLayout->addWidget(gradientDirectionLabel);
+    QComboBox *gradientDirectionBox = new QComboBox(settingsPage);
+    gradientDirectionBox->addItem("Сверху вниз", "vertical");
+    gradientDirectionBox->addItem("Слева направо", "horizontal");
+    gradientDirectionBox->addItem("По диагонали", "diagonal");
+    gradientDirectionBox->setMaximumWidth(240);
+    settingsLayout->addWidget(gradientDirectionBox, 0, Qt::AlignLeft);
 
     QLabel *minecraftFolderLabel = new QLabel("Папка Minecraft", settingsPage);
     minecraftFolderLabel->setStyleSheet("font-size: 15px; font-weight: 600; color: white;");
@@ -228,43 +257,83 @@ MainWindow::MainWindow(QWidget *parent)
     layout->addWidget(content, 1);
     setCentralWidget(root);
 
-    const QString savedTheme = QSettings("MyLauncher", "MyLauncher")
-        .value("appearance/theme", "ocean").toString();
+    QSettings appearanceSettings("MyLauncher", "MyLauncher");
+    const QString savedTheme = appearanceSettings.value("appearance/theme", "ocean").toString();
     int themeIndex = themeBox->findData(savedTheme);
     if (themeIndex < 0)
         themeIndex = 0;
     themeBox->setCurrentIndex(themeIndex);
 
-    const auto applyTheme = [root](const QString &theme) {
-        QString top = "#183b68";
-        QString middle = "#263f60";
-        QString bottom = "#d9e3ed";
-        if (theme == "midnight") {
-            top = "#090e1b"; middle = "#17243a"; bottom = "#35445b";
-        } else if (theme == "aurora") {
-            top = "#063b43"; middle = "#17616a"; bottom = "#b8d8d2";
-        } else if (theme == "sunset") {
-            top = "#38204f"; middle = "#70466f"; bottom = "#e3c4c8";
+    const QStringList presetStarts = QStringList()
+        << "#183B68" << "#090E1B" << "#063B43" << "#38204F";
+    const QStringList presetEnds = QStringList()
+        << "#D9E3ED" << "#35445B" << "#B8D8D2" << "#E3C4C8";
+    const auto setPresetColors = [themeBox, gradientStartEdit, gradientEndEdit,
+                                  presetStarts, presetEnds](int index) {
+        if (index >= 0 && index < presetStarts.size()) {
+            gradientStartEdit->setText(presetStarts.at(index));
+            gradientEndEdit->setText(presetEnds.at(index));
         }
+    };
+    if (appearanceSettings.contains("appearance/startColor")) {
+        gradientStartEdit->setText(appearanceSettings.value("appearance/startColor").toString());
+        gradientEndEdit->setText(appearanceSettings.value("appearance/endColor").toString());
+    } else {
+        setPresetColors(themeIndex);
+    }
+
+    int directionIndex = gradientDirectionBox->findData(
+        appearanceSettings.value("appearance/direction", "vertical").toString());
+    gradientDirectionBox->setCurrentIndex(directionIndex < 0 ? 0 : directionIndex);
+
+    const auto applyCustomTheme = [root, gradientStartEdit, gradientEndEdit,
+                                   gradientDirectionBox]() {
+        QColor first(gradientStartEdit->text().trimmed());
+        QColor last(gradientEndEdit->text().trimmed());
+        if (!first.isValid() || !last.isValid()) {
+            gradientStartEdit->setStyleSheet(first.isValid() ? "" : "border: 1px solid #ff6464;");
+            gradientEndEdit->setStyleSheet(last.isValid() ? "" : "border: 1px solid #ff6464;");
+            return;
+        }
+        gradientStartEdit->setStyleSheet("");
+        gradientEndEdit->setStyleSheet("");
+        const QString direction = gradientDirectionBox->currentData().toString();
+        QString geometry = "x1:0, y1:0, x2:0, y2:1";
+        if (direction == "horizontal")
+            geometry = "x1:0, y1:0, x2:1, y2:0";
+        else if (direction == "diagonal")
+            geometry = "x1:0, y1:0, x2:1, y2:1";
+
         root->setStyleSheet(
-            QString("QWidget#root { background: qlineargradient(x1:0, y1:0, x2:0, y2:1, "
-                    "stop:0 %1, stop:0.55 %2, stop:1 %3); }").arg(top, middle, bottom) +
+            QString("QWidget#root { background: qlineargradient(%1, stop:0 %2, stop:1 %3); }")
+                .arg(geometry, first.name(), last.name()) +
             " QFrame#sidebar { background: rgba(8,18,32,175); border-radius: 12px; }"
             " QLabel { color: white; }"
             " QPushButton { background: rgba(255,255,255,35); color: white;"
             " border: 1px solid rgba(255,255,255,55); border-radius: 8px; padding: 10px 16px; }"
             " QPushButton:hover { background: rgba(255,255,255,55); }");
-    };
-    applyTheme(themeBox->currentData().toString());
-    connect(themeBox, static_cast<void (QComboBox::*)(int)>(&QComboBox::currentIndexChanged),
-            this, [themeBox, applyTheme](int index) {
-        const QString theme = themeBox->itemData(index).toString();
-        QSettings settings("MyLauncher", "MyLauncher");
-        settings.setValue("appearance/theme", theme);
-        applyTheme(theme);
-    });
 
-    QSettings firstRunSettings("MyLauncher", "MyLauncher");
+        QSettings settings("MyLauncher", "MyLauncher");
+        settings.setValue("appearance/startColor", first.name(QColor::HexRgb));
+        settings.setValue("appearance/endColor", last.name(QColor::HexRgb));
+        settings.setValue("appearance/direction", direction);
+    };
+
+    connect(themeBox, static_cast<void (QComboBox::*)(int)>(&QComboBox::currentIndexChanged),
+            this, [themeBox, setPresetColors, applyCustomTheme](int index) {
+        QSettings settings("MyLauncher", "MyLauncher");
+        settings.setValue("appearance/theme", themeBox->itemData(index).toString());
+        setPresetColors(index);
+        applyCustomTheme();
+    });
+    connect(gradientStartEdit, &QLineEdit::editingFinished, this, applyCustomTheme);
+    connect(gradientEndEdit, &QLineEdit::editingFinished, this, applyCustomTheme);
+    connect(gradientDirectionBox,
+            static_cast<void (QComboBox::*)(int)>(&QComboBox::currentIndexChanged),
+            this, [applyCustomTheme](int) { applyCustomTheme(); });
+    applyCustomTheme();
+
+        QSettings firstRunSettings("MyLauncher", "MyLauncher");
     if (!firstRunSettings.value("setup/completed", false).toBool()) {
         QDialog setupDialog(this);
         setupDialog.setWindowTitle("Первый запуск MyLauncher");
