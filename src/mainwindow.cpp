@@ -2,16 +2,21 @@
 #include "systeminfo.h"
 
 #include <QDesktopServices>
+#include <QDialog>
+#include <QDialogButtonBox>
+#include <QFileDialog>
 #include <QComboBox>
 #include <QDir>
 #include <QFile>
 #include <QFrame>
 #include <QHBoxLayout>
 #include <QLabel>
+#include <QLineEdit>
 #include <QListWidget>
 #include <QMessageBox>
 #include <QPushButton>
 #include <QSettings>
+#include <QStandardPaths>
 #include <QStackedWidget>
 #include <QUrl>
 #include <QVBoxLayout>
@@ -110,6 +115,36 @@ MainWindow::MainWindow(QWidget *parent)
     themeBox->setMaximumWidth(300);
     settingsLayout->addWidget(themeBox, 0, Qt::AlignLeft);
 
+    QLabel *minecraftFolderLabel = new QLabel("Папка Minecraft", settingsPage);
+    minecraftFolderLabel->setStyleSheet("font-size: 15px; font-weight: 600; color: white;");
+    settingsLayout->addWidget(minecraftFolderLabel);
+
+    QLineEdit *minecraftPathEdit = new QLineEdit(settingsPage);
+    const QString defaultMinecraftPath = QDir(QStandardPaths::writableLocation(
+        QStandardPaths::GenericDataLocation)).filePath(".minecraft");
+    QSettings initialSettings("MyLauncher", "MyLauncher");
+    minecraftPathEdit->setText(initialSettings.value(
+        "minecraft/directory", defaultMinecraftPath).toString());
+    minecraftPathEdit->setMinimumWidth(360);
+    settingsLayout->addWidget(minecraftPathEdit);
+
+    QPushButton *chooseMinecraftButton = new QPushButton("Выбрать папку…", settingsPage);
+    QPushButton *openMinecraftButton = new QPushButton("Открыть папку Minecraft", settingsPage);
+    settingsLayout->addWidget(chooseMinecraftButton, 0, Qt::AlignLeft);
+    settingsLayout->addWidget(openMinecraftButton, 0, Qt::AlignLeft);
+
+    QLabel *systemStatusLabel = new QLabel(settingsPage);
+    systemStatusLabel->setWordWrap(true);
+    systemStatusLabel->setStyleSheet("color: rgba(255,255,255,220); padding: 8px 0;");
+    settingsLayout->addWidget(systemStatusLabel);
+    const SystemInfo startupInfo = collectSystemInfo();
+    const QString javaStatus = startupInfo.javaPath.isEmpty()
+        ? "Java не найдена в PATH" : "Java обнаружена: " + startupInfo.javaVersion;
+    systemStatusLabel->setText(
+        "Проверка системы: ОС " + startupInfo.operatingSystem + " " +
+        startupInfo.osVersion + "; архитектура " + startupInfo.osArchitecture +
+        "; память: " + startupInfo.memory + "; " + javaStatus);
+
     QPushButton *openDataButton = new QPushButton("Открыть папку данных MyLauncher", settingsPage);
     QPushButton *refreshReportButton = new QPushButton("Обновить system-info.txt", settingsPage);
     QPushButton *showReportButton = new QPushButton("Показать информацию о системе", settingsPage);
@@ -121,6 +156,36 @@ MainWindow::MainWindow(QWidget *parent)
 
     connect(nav, SIGNAL(currentRowChanged(int)),
             pages, SLOT(setCurrentIndex(int)));
+
+    connect(chooseMinecraftButton, &QPushButton::clicked, this, [this, minecraftPathEdit]() {
+        const QString selected = QFileDialog::getExistingDirectory(
+            this, "Выберите папку Minecraft", minecraftPathEdit->text());
+        if (!selected.isEmpty()) {
+            minecraftPathEdit->setText(QDir::cleanPath(selected));
+            QSettings settings("MyLauncher", "MyLauncher");
+            settings.setValue("minecraft/directory", QDir::cleanPath(selected));
+            statusLabel->setText("Папка Minecraft сохранена");
+        }
+    });
+
+    connect(minecraftPathEdit, &QLineEdit::editingFinished, this, [minecraftPathEdit]() {
+        const QString path = QDir::cleanPath(minecraftPathEdit->text().trimmed());
+        if (!path.isEmpty()) {
+            minecraftPathEdit->setText(path);
+            QSettings settings("MyLauncher", "MyLauncher");
+            settings.setValue("minecraft/directory", path);
+        }
+    });
+
+    connect(openMinecraftButton, &QPushButton::clicked, this, [this, minecraftPathEdit]() {
+        const QString path = minecraftPathEdit->text().trimmed();
+        if (path.isEmpty() || !QDir(path).exists()) {
+            QMessageBox::warning(this, "MyLauncher",
+                "Папка не существует. Выберите существующую папку или создайте её в проводнике.");
+            return;
+        }
+        QDesktopServices::openUrl(QUrl::fromLocalFile(path));
+    });
 
     connect(openDataButton, &QPushButton::clicked, this, []() {
         const QString path = appDataDirectory();
@@ -197,6 +262,53 @@ MainWindow::MainWindow(QWidget *parent)
         settings.setValue("appearance/theme", theme);
         applyTheme(theme);
     });
+
+    QSettings firstRunSettings("MyLauncher", "MyLauncher");
+    if (!firstRunSettings.value("setup/completed", false).toBool()) {
+        QDialog setupDialog(this);
+        setupDialog.setWindowTitle("Первый запуск MyLauncher");
+        setupDialog.setMinimumWidth(480);
+        QVBoxLayout *setupLayout = new QVBoxLayout(&setupDialog);
+        QLabel *welcome = new QLabel("Добро пожаловать в MyLauncher!", &setupDialog);
+        welcome->setStyleSheet("font-size: 22px; font-weight: 700;");
+        setupLayout->addWidget(welcome);
+        QLabel *setupDescription = new QLabel(
+            "Перед началом выберите папку, в которой лаунчер будет хранить файлы Minecraft. "
+            "Путь можно будет изменить позднее в настройках.", &setupDialog);
+        setupDescription->setWordWrap(true);
+        setupLayout->addWidget(setupDescription);
+        QLineEdit *setupPath = new QLineEdit(minecraftPathEdit->text(), &setupDialog);
+        setupLayout->addWidget(setupPath);
+        QPushButton *setupBrowse = new QPushButton("Обзор…", &setupDialog);
+        setupLayout->addWidget(setupBrowse, 0, Qt::AlignLeft);
+        QLabel *setupSystem = new QLabel(
+            "Обнаружено: " + startupInfo.operatingSystem + " " + startupInfo.osVersion +
+            ", " + startupInfo.osArchitecture + ", " + startupInfo.processArchitecture,
+            &setupDialog);
+        setupSystem->setWordWrap(true);
+        setupLayout->addWidget(setupSystem);
+        QDialogButtonBox *setupButtons = new QDialogButtonBox(
+            QDialogButtonBox::Ok | QDialogButtonBox::Cancel, &setupDialog);
+        setupButtons->button(QDialogButtonBox::Ok)->setText("Продолжить");
+        setupButtons->button(QDialogButtonBox::Cancel)->setText("Позже");
+        setupLayout->addWidget(setupButtons);
+        connect(setupBrowse, &QPushButton::clicked, &setupDialog, [&setupDialog, setupPath]() {
+            const QString selected = QFileDialog::getExistingDirectory(
+                &setupDialog, "Выберите папку Minecraft", setupPath->text());
+            if (!selected.isEmpty())
+                setupPath->setText(QDir::cleanPath(selected));
+        });
+        connect(setupButtons, &QDialogButtonBox::accepted, &setupDialog, &QDialog::accept);
+        connect(setupButtons, &QDialogButtonBox::rejected, &setupDialog, &QDialog::reject);
+        if (setupDialog.exec() == QDialog::Accepted) {
+            const QString selectedPath = QDir::cleanPath(setupPath->text().trimmed());
+            if (!selectedPath.isEmpty()) {
+                firstRunSettings.setValue("minecraft/directory", selectedPath);
+                minecraftPathEdit->setText(selectedPath);
+            }
+            firstRunSettings.setValue("setup/completed", true);
+        }
+    }
 
     const QString reportPath = saveSystemReport(collectSystemInfo());
     if (!reportPath.isEmpty())
