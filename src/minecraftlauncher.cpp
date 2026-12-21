@@ -109,21 +109,35 @@ bool MinecraftLauncher::launchOffline(const QString &versionId, const QString &p
         if (relativePath.isEmpty())
             continue;
         const QString path = QDir(librariesDirectory).filePath(relativePath);
-        if (QFileInfo(path).isFile())
-            classPath << path;
+        if (!QFileInfo(path).isFile()) {
+            if (errorMessage) *errorMessage = "Не найдена библиотека Minecraft: " + relativePath +
+                ". Версия ещё не установлена полностью.";
+            return false;
+        }
+        classPath << path;
     }
 
 #ifdef Q_OS_WIN
     const QString separator = ";";
-    const QString osName = "windows";
 #else
     const QString separator = ":";
-    const QString osName = "linux";
 #endif
     const QString uuid = QUuid::createUuid().toString().remove('{').remove('}').remove('-');
     const QString assetsDirectory = QDir(minecraftDirectory).filePath("assets");
     const QString nativesDirectory = QDir(versionDirectory).filePath("natives");
     QDir().mkpath(nativesDirectory);
+    bool needsNatives = false;
+    for (int i = 0; i < libraries.size(); ++i) {
+        const QJsonObject library = libraries.at(i).toObject();
+        if (library.value("natives").toObject().contains("windows")) {
+            needsNatives = true;
+            break;
+        }
+    }
+    if (needsNatives && QDir(nativesDirectory).entryList(QDir::Files | QDir::NoDotAndDotDot).isEmpty()) {
+        if (errorMessage) *errorMessage = "Для этой версии нужны нативные DLL (LWJGL). Их распаковка ещё не реализована, поэтому запуск пока невозможен. Это следующий шаг установщика.";
+        return false;
+    }
 
     QMap<QString, QString> tokens;
     tokens.insert("auth_player_name", playerName);
@@ -161,9 +175,6 @@ bool MinecraftLauncher::launchOffline(const QString &versionId, const QString &p
         const QStringList parts = legacy.split(QRegularExpression("\\s+"), Qt::SkipEmptyParts);
         for (int i = 0; i < parts.size(); ++i)
             arguments << replaceTokens(parts.at(i), tokens);
-    }
-    if (arguments.isEmpty() || !jvmArguments.isEmpty()) {
-        // The JVM argument list supplied by Mojang normally contains the main class token.
     }
     QProcess process;
     process.setProgram(javaExecutable);
