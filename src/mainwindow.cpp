@@ -115,7 +115,11 @@ MainWindow::MainWindow(QWidget *parent)
 
     QWidget *versionsPage = new QWidget;
     QVBoxLayout *versionsLayout = new QVBoxLayout(versionsPage);
+#ifdef Q_OS_ANDROID
+    versionsLayout->setContentsMargins(10, 10, 10, 10);
+#else
     versionsLayout->setContentsMargins(28, 28, 28, 28);
+#endif
     versionsLayout->setSpacing(12);
     QLabel *versionsTitle = new QLabel("Версии Minecraft", versionsPage);
     versionsTitle->setStyleSheet("font-size: 30px; font-weight: 700; color: white;");
@@ -209,7 +213,11 @@ MainWindow::MainWindow(QWidget *parent)
 
     QWidget *settingsPage = new QWidget;
     QVBoxLayout *settingsLayout = new QVBoxLayout(settingsPage);
+#ifdef Q_OS_ANDROID
+    settingsLayout->setContentsMargins(10, 10, 10, 10);
+#else
     settingsLayout->setContentsMargins(28, 28, 28, 28);
+#endif
     settingsLayout->setSpacing(12);
 
     QLabel *settingsTitle = new QLabel("Настройки", settingsPage);
@@ -254,8 +262,13 @@ MainWindow::MainWindow(QWidget *parent)
     QLineEdit *gradientEndEdit = new QLineEdit(settingsPage);
     gradientStartEdit->setPlaceholderText("#183B68");
     gradientEndEdit->setPlaceholderText("#D9E3ED");
+#ifdef Q_OS_ANDROID
+    gradientStartEdit->setMaximumWidth(90);
+    gradientEndEdit->setMaximumWidth(90);
+#else
     gradientStartEdit->setMaximumWidth(150);
     gradientEndEdit->setMaximumWidth(150);
+#endif
     hexLayout->addWidget(new QLabel("Начало:", settingsPage));
     hexLayout->addWidget(gradientStartEdit);
     hexLayout->addWidget(new QLabel("Конец:", settingsPage));
