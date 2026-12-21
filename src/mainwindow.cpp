@@ -3,6 +3,7 @@
 #include "javamanager.h"
 #include "minecraftversionmanager.h"
 #include "javaruntimeinstaller.h"
+#include "minecraftlauncher.h"
 
 #include <QDesktopServices>
 #include <QDialog>
@@ -103,14 +104,47 @@ MainWindow::MainWindow(QWidget *parent)
     side->addWidget(nav, 1);
 
     pages = new QStackedWidget(root);
-    pages->addWidget(makePage("Добро пожаловать",
-        "Это начальный каркас MyLauncher. Игровые функции будут добавляться поэтапно."));
+
+    QWidget *homePage = new QWidget(root);
+    QVBoxLayout *homeLayout = new QVBoxLayout(homePage);
+    homeLayout->setContentsMargins(28, 28, 28, 28);
+    homeLayout->setSpacing(12);
+    QLabel *homeTitle = new QLabel("MyLauncher", homePage);
+    homeTitle->setStyleSheet("font-size: 32px; font-weight: 700; color: white;");
+    homeLayout->addWidget(homeTitle);
+    QLabel *homeSubtitle = new QLabel("Minecraft Java Edition", homePage);
+    homeSubtitle->setStyleSheet("font-size: 16px; color: rgba(255,255,255,205);");
+    homeLayout->addWidget(homeSubtitle);
+    QLabel *accountCaption = new QLabel("Офлайн-аккаунт", homePage);
+    homeLayout->addWidget(accountCaption);
+    QLineEdit *offlineNameEdit = new QLineEdit(homePage);
+    offlineNameEdit->setPlaceholderText("Игровой ник (3–16 символов)");
+    offlineNameEdit->setText(QSettings("MyLauncher", "MyLauncher").value("accounts/offlineName", "Player").toString());
+    offlineNameEdit->setMaximumWidth(360);
+    homeLayout->addWidget(offlineNameEdit);
+    QLabel *versionCaption = new QLabel("Версия Minecraft", homePage);
+    homeLayout->addWidget(versionCaption);
+    QComboBox *playVersionBox = new QComboBox(homePage);
+    playVersionBox->setMinimumWidth(0);
+    playVersionBox->setMaximumWidth(420);
+    homeLayout->addWidget(playVersionBox);
+    QPushButton *playButton = new QPushButton("ИГРАТЬ", homePage);
+    playButton->setMinimumHeight(48);
+    playButton->setMaximumWidth(240);
+    playButton->setStyleSheet("font-size: 18px; font-weight: 700; background: #2876c7; color: white; border-radius: 9px; padding: 10px 24px;");
+    homeLayout->addWidget(playButton);
+    QLabel *playInfoLabel = new QLabel("Офлайн-режим запускает уже установленную версию Minecraft. Загрузка игровых файлов будет следующим этапом.", homePage);
+    playInfoLabel->setWordWrap(true);
+    playInfoLabel->setStyleSheet("color: rgba(255,255,255,190);");
+    homeLayout->addWidget(playInfoLabel);
+    homeLayout->addStretch();
+    pages->addWidget(homePage);
     pages->addWidget(makePage("Мои сборки",
         "Здесь появятся независимые профили Minecraft."));
     pages->addWidget(makePage("Моды и ресурсы",
         "Здесь появятся менеджеры модов, ресурс-паков, шейдеров и datapacks."));
     pages->addWidget(makePage("Аккаунты",
-        "Здесь появится поддерживаемая авторизация игровых аккаунтов."));
+        "Офлайн-аккаунты доступны на главной странице. Подключение Ely.by добавим через официальный Yggdrasil API и authlib-injector; пароли не будут сохраняться в открытом виде."));
     pages->addWidget(makePage("Серверы",
         "Здесь появится необязательный каталог серверов."));
 
@@ -155,6 +189,44 @@ MainWindow::MainWindow(QWidget *parent)
     versionsLayout->addStretch();
 
     MinecraftVersionManager *versionManager = new MinecraftVersionManager(this);
+    MinecraftLauncher *minecraftLauncher = new MinecraftLauncher(this);
+    const auto populatePlayVersions = [=]() {
+        const QString selected = playVersionBox->currentData().toString();
+        playVersionBox->clear();
+        const QList<MinecraftVersion> available = versionManager->versions();
+        for (int i = 0; i < available.size(); ++i) {
+            const MinecraftVersion v = available.at(i);
+            playVersionBox->addItem(v.id + "  ·  " + v.type, v.id);
+        }
+        int index = playVersionBox->findData(selected);
+        if (index >= 0) playVersionBox->setCurrentIndex(index);
+        else if (!versionManager->latestRelease().isEmpty()) {
+            index = playVersionBox->findData(versionManager->latestRelease());
+            if (index >= 0) playVersionBox->setCurrentIndex(index);
+        }
+    };
+    connect(versionManager, &MinecraftVersionManager::updated, this, populatePlayVersions);
+    connect(playButton, &QPushButton::clicked, this, [=]() {
+        const QString playerName = offlineNameEdit->text().trimmed();
+        const QString versionId = playVersionBox->currentData().toString();
+        if (versionId.isEmpty()) {
+            QMessageBox::information(this, "MyLauncher", "Сначала обновите каталог и выберите версию Minecraft.");
+            return;
+        }
+        QSettings settings("MyLauncher", "MyLauncher");
+        settings.setValue("accounts/offlineName", playerName);
+        const QString gameDirectory = settings.value("minecraft/directory",
+            QDir(QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation)).filePath(".minecraft")).toString();
+        const QString javaPath = settings.value("java/defaultExecutable").toString();
+        QString error;
+        if (!minecraftLauncher->launchOffline(versionId, playerName, gameDirectory, javaPath, &error)) {
+            playInfoLabel->setText(error);
+            QMessageBox::warning(this, "Не удалось запустить Minecraft", error);
+            return;
+        }
+        playInfoLabel->setText("Minecraft " + versionId + " запущен для " + playerName + ".");
+        statusLabel->setText("Запущен Minecraft " + versionId);
+    });
     const auto populateMinecraftVersions = [=]() {
         const QString selectedId = minecraftVersionsBox->currentData().toString();
         minecraftVersionsBox->clear();
@@ -202,6 +274,7 @@ MainWindow::MainWindow(QWidget *parent)
     });
     versionManager->loadCache();
     populateMinecraftVersions();
+    populatePlayVersions();
     if (versionManager->versions().isEmpty())
         versionManager->refresh();
     QScrollArea *versionsScroll = new QScrollArea(root);
