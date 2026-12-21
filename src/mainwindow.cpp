@@ -18,6 +18,7 @@
 #include <QLabel>
 #include <QLineEdit>
 #include <QListWidget>
+#include <QListView>
 #include <QMessageBox>
 #include <QPushButton>
 #include <QSettings>
@@ -54,54 +55,55 @@ MainWindow::MainWindow(QWidget *parent)
 
     QWidget *root = new QWidget(this);
     root->setObjectName("root");
-    QHBoxLayout *layout = new QHBoxLayout(root);
+    QVBoxLayout *layout = new QVBoxLayout(root);
 #ifdef Q_OS_ANDROID
     layout->setContentsMargins(7, 7, 7, 7);
     layout->setSpacing(7);
 #else
-    layout->setContentsMargins(18, 18, 18, 18);
-    layout->setSpacing(16);
+    layout->setContentsMargins(18, 14, 18, 12);
+    layout->setSpacing(10);
 #endif
 
-    QFrame *sidebar = new QFrame(root);
-    sidebar->setObjectName("sidebar");
+    QFrame *topbar = new QFrame(root);
+    topbar->setObjectName("sidebar");
+    QVBoxLayout *topbarLayout = new QVBoxLayout(topbar);
 #ifdef Q_OS_ANDROID
-    sidebar->setFixedWidth(112);
+    topbarLayout->setContentsMargins(10, 7, 10, 7);
+    topbarLayout->setSpacing(5);
 #else
-    sidebar->setFixedWidth(205);
+    topbarLayout->setContentsMargins(16, 10, 16, 8);
+    topbarLayout->setSpacing(7);
 #endif
-    QVBoxLayout *side = new QVBoxLayout(sidebar);
-    side->setContentsMargins(14, 18, 14, 14);
-
-    QLabel *brand = new QLabel("MyLauncher", sidebar);
-#ifdef Q_OS_ANDROID
-    brand->setStyleSheet("font-size: 15px; font-weight: 700; color: white;");
-#else
-    brand->setStyleSheet("font-size: 22px; font-weight: 700; color: white;");
-#endif
-    side->addWidget(brand);
-
-    QLabel *subtitle = new QLabel("Minecraft launcher", sidebar);
+    QHBoxLayout *brandLayout = new QHBoxLayout;
+    QLabel *brand = new QLabel("MyLauncher", topbar);
+    brand->setStyleSheet("font-size: 20px; font-weight: 800; color: white;");
+    brandLayout->addWidget(brand);
+    QLabel *subtitle = new QLabel("Minecraft launcher", topbar);
     subtitle->setStyleSheet("color: rgba(255,255,255,170);");
-    side->addWidget(subtitle);
-#ifdef Q_OS_ANDROID
-    side->addSpacing(8);
-#else
-    side->addSpacing(22);
-#endif
+    brandLayout->addWidget(subtitle);
+    brandLayout->addStretch();
+    topbarLayout->addLayout(brandLayout);
 
-    QListWidget *nav = new QListWidget(sidebar);
+    QListWidget *nav = new QListWidget(topbar);
     nav->addItems(QStringList()
-        << "Главная" << "Мои сборки" << "Моды и ресурсы"
-        << "Аккаунты" << "Серверы" << "Версии Minecraft" << "Настройки");
+        << "Играть" << "Аккаунты" << "Серверы" << "Моды и ресурсы"
+        << "Мои сборки" << "Версии Minecraft" << "Настройки");
     nav->setCurrentRow(0);
+    nav->setFlow(QListView::LeftToRight);
+    nav->setWrapping(false);
+    nav->setResizeMode(QListView::Adjust);
+    nav->setHorizontalScrollBarPolicy(Qt::ScrollBarAsNeeded);
+    nav->setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    nav->setFixedHeight(48);
     nav->setFrameShape(QFrame::NoFrame);
     nav->setStyleSheet(
-        "QListWidget { background: transparent; color: white; border: 0; font-size: 14px; }"
-        "QListWidget::item { padding: 12px 10px; border-radius: 7px; }"
-        "QListWidget::item:selected { background: rgba(255,255,255,45); }"
-        "QListWidget::item:hover { background: rgba(255,255,255,22); }");
-    side->addWidget(nav, 1);
+        "QListWidget { background: transparent; color: white; border: 0; font-size: 13px; font-weight: 600; }"
+        "QListWidget::item { padding: 10px 13px; margin-right: 5px; border-radius: 8px; background: rgba(35,65,100,210); }"
+        "QListWidget::item:selected { background: #2876c7; color: white; }"
+        "QListWidget::item:hover { background: #356fa8; }"
+        "QScrollBar:horizontal { height: 4px; background: transparent; }"
+        "QScrollBar::handle:horizontal { background: rgba(255,255,255,90); border-radius: 2px; }");
+    topbarLayout->addWidget(nav);
 
     pages = new QStackedWidget(root);
 
@@ -138,15 +140,15 @@ MainWindow::MainWindow(QWidget *parent)
     playInfoLabel->setStyleSheet("color: rgba(255,255,255,190);");
     homeLayout->addWidget(playInfoLabel);
     homeLayout->addStretch();
-    pages->addWidget(homePage);
-    pages->addWidget(makePage("Мои сборки",
-        "Здесь появятся независимые профили Minecraft."));
-    pages->addWidget(makePage("Моды и ресурсы",
-        "Здесь появятся менеджеры модов, ресурс-паков, шейдеров и datapacks."));
+    pages->addWidget(homePage); // Играть
     pages->addWidget(makePage("Аккаунты",
         "Офлайн-аккаунты доступны на главной странице. Подключение Ely.by добавим через официальный Yggdrasil API и authlib-injector; пароли не будут сохраняться в открытом виде."));
     pages->addWidget(makePage("Серверы",
         "Здесь появится необязательный каталог серверов."));
+    pages->addWidget(makePage("Моды и ресурсы",
+        "Каталоги модов, ресурс-паков, шейдеров и datapacks: Modrinth, CurseForge и Minecraft Inside. Поиск и установка будут подключаться отдельно."));
+    pages->addWidget(makePage("Мои сборки",
+        "Здесь появятся независимые профили Minecraft."));
 
     QWidget *versionsPage = new QWidget;
     QVBoxLayout *versionsLayout = new QVBoxLayout(versionsPage);
@@ -566,17 +568,20 @@ MainWindow::MainWindow(QWidget *parent)
     settingsScroll->setWidget(settingsPage);
     pages->addWidget(settingsScroll);
 
-    connect(nav, SIGNAL(currentRowChanged(int)),
-            pages, SLOT(setCurrentIndex(int)));
+    const int pageForNavigation[] = {0, 1, 2, 3, 4, 5, 6};
+    connect(nav, &QListWidget::currentRowChanged, this, [=](int row) {
+        if (row >= 0 && row < 7)
+            pages->setCurrentIndex(pageForNavigation[row]);
+    });
 
     const auto applyLanguage = [=](const QString &language) {
         const bool en = language == "en";
         setWindowTitle(en ? "MyLauncher — Alpha 0.1" : "MyLauncher — Alpha 0.1");
-        nav->item(0)->setText(en ? "Home" : "Главная");
-        nav->item(1)->setText(en ? "Instances" : "Мои сборки");
-        nav->item(2)->setText(en ? "Mods & resources" : "Моды и ресурсы");
-        nav->item(3)->setText(en ? "Accounts" : "Аккаунты");
-        nav->item(4)->setText(en ? "Servers" : "Серверы");
+        nav->item(0)->setText(en ? "Play" : "Играть");
+        nav->item(1)->setText(en ? "Accounts" : "Аккаунты");
+        nav->item(2)->setText(en ? "Servers" : "Серверы");
+        nav->item(3)->setText(en ? "Mods & resources" : "Моды и ресурсы");
+        nav->item(4)->setText(en ? "My instances" : "Мои сборки");
         nav->item(5)->setText(en ? "Minecraft versions" : "Версии Minecraft");
         nav->item(6)->setText(en ? "Settings" : "Настройки");
         settingsTitle->setText(en ? "Settings" : "Настройки");
@@ -685,7 +690,7 @@ MainWindow::MainWindow(QWidget *parent)
     statusLabel->setStyleSheet("color: rgba(255,255,255,175); padding: 6px;");
     contentLayout->addWidget(statusLabel);
 
-    layout->addWidget(sidebar);
+    layout->addWidget(topbar);
     layout->addWidget(content, 1);
     setCentralWidget(root);
 
@@ -739,11 +744,13 @@ MainWindow::MainWindow(QWidget *parent)
         root->setStyleSheet(
             QString("QWidget#root { background: qlineargradient(%1, stop:0 %2, stop:1 %3); }")
                 .arg(geometry, first.name(), last.name()) +
-            " QFrame#sidebar { background: rgba(8,18,32,175); border-radius: 12px; }"
+            " QFrame#sidebar { background: rgba(8,18,32,205); border-radius: 12px; }"
             " QLabel { color: white; }"
-            " QPushButton { background: rgba(255,255,255,35); color: white;"
-            " border: 1px solid rgba(255,255,255,55); border-radius: 8px; padding: 10px 16px; }"
-            " QPushButton:hover { background: rgba(255,255,255,55); }"
+            " QPushButton { background: #285985; color: white;"
+            " border: 0; border-radius: 8px; padding: 10px 16px; font-weight: 600; }"
+            " QPushButton:hover { background: #3478b5; }"
+            " QPushButton:pressed { background: #1d456c; }"
+            " QPushButton:disabled { background: #34475b; color: #aab7c4; }"
             " QWidget#root QWidget { color: white; }"
             " QComboBox, QLineEdit { background: rgba(8,18,32,220); color: white;"
             " border: 1px solid rgba(255,255,255,65); border-radius: 7px; padding: 7px 9px; }"
