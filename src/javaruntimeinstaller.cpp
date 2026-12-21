@@ -136,7 +136,7 @@ void JavaRuntimeInstaller::requestComponentManifest(const QJsonObject &release)
             return;
         }
         const QJsonObject files = document.object().value("files").toObject();
-        for (QJsonObject::ConstIterator it = files.constBegin(); it != files.constEnd(); ++it) {
+        for (QJsonObject::const_iterator it = files.constBegin(); it != files.constEnd(); ++it) {
             const QJsonObject entry = it.value().toObject();
             const QString type = entry.value("type").toString();
             const QString path = it.key();
@@ -148,9 +148,7 @@ void JavaRuntimeInstaller::requestComponentManifest(const QJsonObject &release)
                 }
             } else if (type == "file") {
                 const QJsonObject downloads = entry.value("downloads").toObject();
-                QJsonObject download = downloads.value("raw").toObject();
-                if (download.isEmpty())
-                    download = downloads.value("lzma").toObject();
+                const QJsonObject download = downloads.value("raw").toObject();
                 const QString url = download.value("url").toString();
                 if (url.isEmpty()) {
                     finish(false, "В манифесте Java отсутствует ссылка для файла " + path);
