@@ -30,14 +30,33 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Установка Qt 5.12.12, MinGW 7.3 и OpenSSL
+      - name: Установка Qt 5.12.12 и MinGW 7.3
         uses: jurplel/install-qt-action@v4
         with:
           version: '5.12.12'
           arch: ${{ matrix.qt-arch }}
-          tools: 'tools_mingw,${{ matrix.mingw-tool }} tools_openssl_x86 tools_openssl_x64'
+          tools: 'tools_mingw,${{ matrix.mingw-tool }}'
           add-tools-to-path: true
           cache: true
+
+      - name: Скачать и проверить OpenSSL 1.1.1w
+        shell: pwsh
+        run: |
+          $opensslRoot = Join-Path $env:RUNNER_TEMP "openssl"
+          $installer = Join-Path $env:RUNNER_TEMP "openssl-light.exe"
+          if ("${{ matrix.id }}" -eq "x86") {
+            $url = "https://slproweb.com/download/Win32OpenSSL_Light-1_1_1w.exe"
+            $expected = "613EA3572CA0DFFE0AB93C1E7918502887973B97207E33B6A1BFA341C5F1EDDC"
+          } else {
+            $url = "https://slproweb.com/download/Win64OpenSSL_Light-1_1_1w.exe"
+            $expected = "82FC564EFC673BE043DAC12BAEFC5F4D3276A7E11B222D0F948A70C7367DD162"
+          }
+          Invoke-WebRequest -Uri $url -OutFile $installer
+          $actual = (Get-FileHash -Path $installer -Algorithm SHA256).Hash
+          if ($actual -ne $expected) { throw "OpenSSL installer SHA-256 mismatch: $actual" }
+          $process = Start-Process -FilePath $installer -ArgumentList @("/silent", "/sp-", "/suppressmsgboxes", "/DIR=$opensslRoot") -Wait -PassThru
+          if ($process.ExitCode -ne 0) { throw "OpenSSL installer failed: $($process.ExitCode)" }
+          if (!(Test-Path (Join-Path $opensslRoot "bin"))) { throw "OpenSSL bin directory missing" }
 
       - name: Настройка проекта
         shell: pwsh
@@ -59,13 +78,11 @@ jobs:
           Copy-Item build/MyLauncher.exe dist/
           Copy-Item build/qt-deploy/* dist/ -Recurse -Force
 
-          $archMarker = if ("${{ matrix.id }}" -eq "x86") { "Win_x86" } else { "Win_x64" }
-          $opensslRoot = Join-Path $env:GITHUB_WORKSPACE "Tools/OpenSSL"
+          $opensslRoot = Join-Path $env:RUNNER_TEMP "openssl/bin"
           if (!(Test-Path $opensslRoot)) {
-            throw "Инструменты OpenSSL не найдены: $opensslRoot"
+            throw "OpenSSL runtime not found: $opensslRoot"
           }
-          $sslDlls = Get-ChildItem -Path $opensslRoot -Recurse -File | Where-Object {
-            $_.FullName -like "*$archMarker*" -and
+          $sslDlls = Get-ChildItem -Path $opensslRoot -File | Where-Object {
             ($_.Name -like "libcrypto-1_1*.dll" -or $_.Name -like "libssl-1_1*.dll")
           }
           $crypto = $sslDlls | Where-Object { $_.Name -like "libcrypto-1_1*.dll" } | Select-Object -First 1
