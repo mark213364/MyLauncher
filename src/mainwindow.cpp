@@ -27,7 +27,8 @@
 #include <QRegularExpression>
 #include <QSaveFile>
 #include <QCryptographicHash>
-#include <QFileInfo>\n#include <QImageReader>
+#include <QFileInfo>
+#include <QImageReader>
 #include <QPushButton>
 #include <QProgressBar>
 #include <QSettings>
