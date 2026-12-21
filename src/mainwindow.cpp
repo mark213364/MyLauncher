@@ -885,7 +885,7 @@ MainWindow::MainWindow(QWidget *parent)
     QLabel *backgroundPathLabel = new QLabel(settingsPage);
     backgroundPathLabel->setWordWrap(true);
     backgroundPathLabel->setStyleSheet("color: rgba(255,255,255,180);");
-    QSettings backgroundSettings("Kryvoryn", "MyLauncher");
+    QSettings backgroundSettings("MyLauncher", "MyLauncher");
     const QString savedBackground = backgroundSettings.value("appearance/backgroundImage").toString();
     backgroundPathLabel->setText(savedBackground.isEmpty() ? "Используется цветовой фон" : savedBackground);
     QPushButton *chooseBackgroundButton = new QPushButton("Выбрать фото…", settingsPage);
@@ -904,7 +904,7 @@ MainWindow::MainWindow(QWidget *parent)
     QLineEdit *minecraftPathEdit = new QLineEdit(settingsPage);
     const QString defaultMinecraftPath = QDir(QStandardPaths::writableLocation(
         QStandardPaths::GenericDataLocation)).filePath(".minecraft");
-    QSettings initialSettings("Kryvoryn", "MyLauncher");
+    QSettings initialSettings("MyLauncher", "MyLauncher");
     minecraftPathEdit->setText(initialSettings.value(
         "minecraft/directory", defaultMinecraftPath).toString());
     minecraftPathEdit->setMinimumWidth(0);
@@ -1251,7 +1251,7 @@ MainWindow::MainWindow(QWidget *parent)
     layout->addWidget(content, 1);
     setCentralWidget(root);
 
-    QSettings appearanceSettings("Kryvoryn", "MyLauncher");
+    QSettings appearanceSettings("MyLauncher", "MyLauncher");
     const QString savedTheme = appearanceSettings.value("appearance/theme", "ocean").toString();
     int themeIndex = themeBox->findData(savedTheme);
     if (themeIndex < 0)
@@ -1298,7 +1298,7 @@ MainWindow::MainWindow(QWidget *parent)
         else if (direction == "diagonal")
             geometry = "x1:0, y1:0, x2:1, y2:1";
 
-        QSettings appearance("Kryvoryn", "MyLauncher");
+        QSettings appearance("MyLauncher", "MyLauncher");
         const QString backgroundImage = appearance.value("appearance/backgroundImage").toString();
         QString rootBackground = QString("QWidget#root { background: qlineargradient(%1, stop:0 %2, stop:1 %3); }")
                 .arg(geometry, first.name(), last.name());
@@ -1358,7 +1358,7 @@ MainWindow::MainWindow(QWidget *parent)
             this, [applyCustomTheme](int) { applyCustomTheme(); });
     applyCustomTheme();
 
-        QSettings firstRunSettings("Kryvoryn", "MyLauncher");
+        QSettings firstRunSettings("MyLauncher", "MyLauncher");
     if (!firstRunSettings.value("setup/completed", false).toBool()) {
         QDialog setupDialog(this);
         setupDialog.setWindowTitle("Первый запуск MyLauncher");
