@@ -680,7 +680,9 @@ MainWindow::MainWindow(QWidget *parent)
             QMessageBox::warning(this, "Не удалось запустить Minecraft", error);
             return;
         }
-        playInfoLabel->setText("Minecraft " + versionId + " запущен для " + playerName + ".");
+        settings.remove("servers/quickJoin");
+        playInfoLabel->setText("Minecraft " + versionId + " запущен для " + playerName +
+            (serverAddress.isEmpty() ? "." : " на сервере " + serverAddress + "."));
         statusLabel->setText("Запущен Minecraft " + versionId);
     });
     const auto populateMinecraftVersions = [=]() {
