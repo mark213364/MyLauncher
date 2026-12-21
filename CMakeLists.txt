@@ -13,6 +13,8 @@ add_executable(MyLauncher
     src/mainwindow.h
     src/systeminfo.cpp
     src/systeminfo.h
+    src/javamanager.cpp
+    src/javamanager.h
 )
 
 target_link_libraries(MyLauncher PRIVATE Qt5::Widgets)
