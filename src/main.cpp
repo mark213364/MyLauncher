@@ -1,7 +1,8 @@
 #include "mainwindow.h"
 
 #include <QApplication>
-#include <QCoreApplication>\n#include <QIcon>
+#include <QCoreApplication>
+#include <QIcon>
 
 int main(int argc, char *argv[])
 {
