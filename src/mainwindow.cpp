@@ -4,6 +4,7 @@
 #include "minecraftversionmanager.h"
 #include "javaruntimeinstaller.h"
 #include "minecraftlauncher.h"
+#include "minecraftinstaller.h"
 
 #include <QDesktopServices>
 #include <QDialog>
@@ -28,6 +29,7 @@
 #include <QCryptographicHash>
 #include <QFileInfo>\n#include <QImageReader>
 #include <QPushButton>
+#include <QProgressBar>
 #include <QSettings>
 #include <QStandardPaths>
 #include <QStackedWidget>
@@ -644,6 +646,13 @@ MainWindow::MainWindow(QWidget *parent)
 
     MinecraftVersionManager *versionManager = new MinecraftVersionManager(this);
     MinecraftLauncher *minecraftLauncher = new MinecraftLauncher(this);
+    MinecraftInstaller *minecraftInstaller = new MinecraftInstaller(this);
+    connect(minecraftInstaller, &MinecraftInstaller::progressChanged, this,
+            [this](const QString &message, int current, int total) {
+        statusLabel->setText(total > 0
+            ? QString("%1  (%2/%3)").arg(message).arg(current).arg(total)
+            : message);
+    });
     const auto populatePlayVersions = [=]() {
         const QString selected = playVersionBox->currentData().toString();
         playVersionBox->clear();
@@ -660,6 +669,23 @@ MainWindow::MainWindow(QWidget *parent)
         }
     };
     connect(versionManager, &MinecraftVersionManager::updated, this, populatePlayVersions);
+
+    const auto refreshPlayAction = [=]() {
+        const QString id = playVersionBox->currentData().toString();
+        QSettings settings("MyLauncher", "MyLauncher");
+        const QString gameDir = settings.value("minecraft/directory",
+            QDir(QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation)).filePath(".minecraft")).toString();
+        const QString versionDir = QDir(gameDir).filePath("versions/" + id);
+        const bool installed = !id.isEmpty() &&
+            QFileInfo(QDir(versionDir).filePath(id + ".json")).isFile() &&
+            QFileInfo(QDir(versionDir).filePath(id + ".jar")).isFile();
+        playButton->setText(installed ? "ИГРАТЬ" : "УСТАНОВИТЬ");
+        playInfoLabel->setText(installed
+            ? "Версия уже установлена. Нажмите «Играть»."
+            : "Версия не установлена. Нажмите «Установить» — лаунчер загрузит игровые файлы.");
+    };
+    connect(playVersionBox, static_cast<void (QComboBox::*)(int)>(&QComboBox::currentIndexChanged),
+            this, [refreshPlayAction](int) { refreshPlayAction(); });
     connect(playButton, &QPushButton::clicked, this, [=]() {
         QSettings settings("MyLauncher", "MyLauncher");
         const QString playerName = settings.value("accounts/activeName",
@@ -672,6 +698,21 @@ MainWindow::MainWindow(QWidget *parent)
         const QString gameDirectory = settings.value("minecraft/directory",
             QDir(QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation)).filePath(".minecraft")).toString();
         const QString javaPath = settings.value("java/defaultExecutable").toString();
+        const QString versionDir = QDir(gameDirectory).filePath("versions/" + versionId);
+        const bool installed = QFileInfo(QDir(versionDir).filePath(versionId + ".json")).isFile() &&
+                               QFileInfo(QDir(versionDir).filePath(versionId + ".jar")).isFile();
+        if (!installed) {
+            QString installError;
+            statusLabel->setText("Установка Minecraft " + versionId + "…");
+            if (!minecraftInstaller->installVersion(versionId, gameDirectory, javaPath, &installError)) {
+                statusLabel->setText("Ошибка установки Minecraft " + versionId);
+                QMessageBox::warning(this, "Не удалось установить Minecraft", installError);
+                return;
+            }
+            statusLabel->setText("Minecraft " + versionId + " установлен. Нажмите «Играть».");
+            refreshPlayAction();
+            return;
+        }
         QString error;
         const QString serverAddress = settings.value("servers/quickJoin").toString();
         if (!minecraftLauncher->launchOffline(versionId, playerName, gameDirectory,
@@ -1183,8 +1224,7 @@ MainWindow::MainWindow(QWidget *parent)
     contentLayout->setContentsMargins(0, 0, 0, 0);
     contentLayout->addWidget(pages, 1);
 
-    statusLabel = new QLabel(
-        "Alpha 0.1  |  Сбор информации о системе включён", content);
+    statusLabel = new QLabel("Kryvoryn  |  Готов к работе", content);
     statusLabel->setStyleSheet("color: rgba(255,255,255,175); padding: 6px;");
     contentLayout->addWidget(statusLabel);
 
