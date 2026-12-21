@@ -1,5 +1,6 @@
 #include "mainwindow.h"
 #include "systeminfo.h"
+#include "javamanager.h"
 
 #include <QDesktopServices>
 #include <QDialog>
@@ -170,6 +171,106 @@ MainWindow::MainWindow(QWidget *parent)
     QPushButton *openMinecraftButton = new QPushButton("Открыть папку Minecraft", settingsPage);
     settingsLayout->addWidget(chooseMinecraftButton, 0, Qt::AlignLeft);
     settingsLayout->addWidget(openMinecraftButton, 0, Qt::AlignLeft);
+
+    QLabel *javaTitle = new QLabel("Java Runtime", settingsPage);
+    javaTitle->setStyleSheet("font-size: 15px; font-weight: 600; color: white;");
+    settingsLayout->addWidget(javaTitle);
+    QLabel *javaDescription = new QLabel(
+        "Найденные Java Runtime. Выбранный путь будет использоваться как Java по умолчанию для будущих сборок.",
+        settingsPage);
+    javaDescription->setWordWrap(true);
+    javaDescription->setStyleSheet("color: rgba(255,255,255,190);");
+    settingsLayout->addWidget(javaDescription);
+    QComboBox *javaBox = new QComboBox(settingsPage);
+    javaBox->setMinimumWidth(420);
+    settingsLayout->addWidget(javaBox, 0, Qt::AlignLeft);
+    QHBoxLayout *javaButtons = new QHBoxLayout;
+    QPushButton *scanJavaButton = new QPushButton("Найти Java", settingsPage);
+    QPushButton *browseJavaButton = new QPushButton("Указать java.exe…", settingsPage);
+    javaButtons->addWidget(scanJavaButton);
+    javaButtons->addWidget(browseJavaButton);
+    javaButtons->addStretch();
+    settingsLayout->addLayout(javaButtons);
+    QHBoxLayout *compatibilityInputLayout = new QHBoxLayout;
+    QLabel *minecraftVersionLabel = new QLabel("Проверить для Minecraft:", settingsPage);
+    QLineEdit *minecraftVersionEdit = new QLineEdit("1.20.1", settingsPage);
+    minecraftVersionEdit->setMaximumWidth(110);
+    compatibilityInputLayout->addWidget(minecraftVersionLabel);
+    compatibilityInputLayout->addWidget(minecraftVersionEdit);
+    compatibilityInputLayout->addStretch();
+    settingsLayout->addLayout(compatibilityInputLayout);
+    QLabel *javaCompatibilityLabel = new QLabel(settingsPage);
+    javaCompatibilityLabel->setWordWrap(true);
+    javaCompatibilityLabel->setStyleSheet("color: rgba(255,255,255,220); padding: 4px 0;");
+    settingsLayout->addWidget(javaCompatibilityLabel);
+
+    const auto refreshJavaCompatibility = [=]() {
+        const int index = javaBox->currentIndex();
+        if (index < 0 || !javaBox->itemData(index).isValid()) {
+            javaCompatibilityLabel->setText("Java не найдена. Установите подходящую Java или укажите путь вручную.");
+            return;
+        }
+        JavaRuntime runtime;
+        if (!JavaManager::inspect(javaBox->itemData(index).toString(), &runtime)) {
+            javaCompatibilityLabel->setText("Не удалось запустить выбранную Java для проверки.");
+            return;
+        }
+        const QString message = JavaManager::compatibilityMessage(
+            runtime, minecraftVersionEdit->text(), startupInfo.osVersion, startupInfo.osArchitecture);
+        javaCompatibilityLabel->setText(message);
+    };
+    const auto scanJavaRuntimes = [=]() {
+        const QString previouslySelected = QSettings("MyLauncher", "MyLauncher")
+            .value("java/defaultExecutable").toString();
+        javaBox->clear();
+        const QList<JavaRuntime> runtimes = JavaManager::discover();
+        for (int i = 0; i < runtimes.size(); ++i) {
+            javaBox->addItem(runtimes.at(i).displayName(), runtimes.at(i).executable);
+        }
+        int selected = javaBox->findData(previouslySelected);
+        if (selected < 0 && !runtimes.isEmpty())
+            selected = 0;
+        if (selected >= 0)
+            javaBox->setCurrentIndex(selected);
+        if (runtimes.isEmpty())
+            javaBox->addItem("Java не найдена", QVariant());
+        refreshJavaCompatibility();
+        statusLabel->setText(QString("Обнаружено Java Runtime: %1").arg(runtimes.size()));
+    };
+    connect(scanJavaButton, &QPushButton::clicked, this, scanJavaRuntimes);
+    connect(javaBox, static_cast<void (QComboBox::*)(int)>(&QComboBox::currentIndexChanged),
+            this, [=](int index) {
+        if (index >= 0 && javaBox->itemData(index).isValid()) {
+            QSettings settings("MyLauncher", "MyLauncher");
+            settings.setValue("java/defaultExecutable", javaBox->itemData(index).toString());
+        }
+        refreshJavaCompatibility();
+    });
+    connect(minecraftVersionEdit, &QLineEdit::textChanged, this,
+            [refreshJavaCompatibility](const QString &) { refreshJavaCompatibility(); });
+    connect(browseJavaButton, &QPushButton::clicked, this, [=]() {
+        const QString path = QFileDialog::getOpenFileName(
+            this, "Выберите java.exe", QString(), "Java executable (java.exe)");
+        if (path.isEmpty())
+            return;
+        JavaRuntime runtime;
+        if (!JavaManager::inspect(path, &runtime)) {
+            QMessageBox::warning(this, "MyLauncher",
+                "Не удалось получить сведения о Java. Убедитесь, что выбран исполняемый файл java.exe.");
+            return;
+        }
+        const int existing = javaBox->findData(runtime.executable);
+        if (existing >= 0)
+            javaBox->setCurrentIndex(existing);
+        else {
+            javaBox->addItem(runtime.displayName(), runtime.executable);
+            javaBox->setCurrentIndex(javaBox->count() - 1);
+        }
+        QSettings settings("MyLauncher", "MyLauncher");
+        settings.setValue("java/defaultExecutable", runtime.executable);
+        refreshJavaCompatibility();
+    });
+    scanJavaRuntimes();
 
     QLabel *systemStatusLabel = new QLabel(settingsPage);
     systemStatusLabel->setWordWrap(true);
