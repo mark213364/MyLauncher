@@ -366,30 +366,6 @@ MainWindow::MainWindow(QWidget *parent)
             ? QString("%1 (%2/%3)").arg(message).arg(completed).arg(total)
             : message);
     });
-    connect(runtimeInstaller, &JavaRuntimeInstaller::installationFinished, this,
-            [=](bool success, const QString &executable, const QString &message) {
-        installManagedJavaButton->setEnabled(true);
-        managedJavaProgressLabel->setText(message);
-        if (!success) {
-            QMessageBox::warning(this, "MyLauncher — Java Runtime", message);
-            return;
-        }
-        JavaRuntime runtime;
-        if (!JavaManager::inspect(executable, &runtime)) {
-            QMessageBox::warning(this, "MyLauncher",
-                "Runtime скачан, но не удалось проверить java.exe: " + executable);
-            return;
-        }
-        int index = javaBox->findData(runtime.executable);
-        if (index < 0) {
-            javaBox->addItem(runtime.displayName(), runtime.executable);
-            index = javaBox->count() - 1;
-        }
-        javaBox->setCurrentIndex(index);
-        QSettings settings("MyLauncher", "MyLauncher");
-        settings.setValue("java/defaultExecutable", runtime.executable);
-        refreshJavaCompatibility();
-    });
     QHBoxLayout *compatibilityInputLayout = new QHBoxLayout;
     QLabel *minecraftVersionLabel = new QLabel("Проверить для Minecraft:", settingsPage);
     QLineEdit *minecraftVersionEdit = new QLineEdit("1.20.1", settingsPage);
@@ -418,6 +394,30 @@ MainWindow::MainWindow(QWidget *parent)
             runtime, minecraftVersionEdit->text(), startupInfo.osVersion, startupInfo.osArchitecture);
         javaCompatibilityLabel->setText(message);
     };
+    connect(runtimeInstaller, &JavaRuntimeInstaller::installationFinished, this,
+            [=](bool success, const QString &executable, const QString &message) {
+        installManagedJavaButton->setEnabled(true);
+        managedJavaProgressLabel->setText(message);
+        if (!success) {
+            QMessageBox::warning(this, "MyLauncher — Java Runtime", message);
+            return;
+        }
+        JavaRuntime runtime;
+        if (!JavaManager::inspect(executable, &runtime)) {
+            QMessageBox::warning(this, "MyLauncher",
+                "Runtime скачан, но не удалось проверить java.exe: " + executable);
+            return;
+        }
+        int index = javaBox->findData(runtime.executable);
+        if (index < 0) {
+            javaBox->addItem(runtime.displayName(), runtime.executable);
+            index = javaBox->count() - 1;
+        }
+        javaBox->setCurrentIndex(index);
+        QSettings settings("MyLauncher", "MyLauncher");
+        settings.setValue("java/defaultExecutable", runtime.executable);
+        refreshJavaCompatibility();
+    });
     const auto scanJavaRuntimes = [=]() {
         const QString previouslySelected = QSettings("MyLauncher", "MyLauncher")
             .value("java/defaultExecutable").toString();
