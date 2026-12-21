@@ -2,6 +2,7 @@
 #include "systeminfo.h"
 
 #include <QDesktopServices>
+#include <QComboBox>
 #include <QDir>
 #include <QFile>
 #include <QFrame>
@@ -10,6 +11,7 @@
 #include <QListWidget>
 #include <QMessageBox>
 #include <QPushButton>
+#include <QSettings>
 #include <QStackedWidget>
 #include <QUrl>
 #include <QVBoxLayout>
@@ -96,6 +98,18 @@ MainWindow::MainWindow(QWidget *parent)
     settingsLayout->addWidget(settingsDescription);
     settingsLayout->addSpacing(12);
 
+    QLabel *appearanceLabel = new QLabel("Цветовая схема", settingsPage);
+    appearanceLabel->setStyleSheet("font-size: 15px; font-weight: 600; color: white;");
+    settingsLayout->addWidget(appearanceLabel);
+
+    QComboBox *themeBox = new QComboBox(settingsPage);
+    themeBox->addItem("Ocean — синий градиент", "ocean");
+    themeBox->addItem("Midnight — тёмный", "midnight");
+    themeBox->addItem("Aurora — бирюзовый", "aurora");
+    themeBox->addItem("Sunset — фиолетовый", "sunset");
+    themeBox->setMaximumWidth(300);
+    settingsLayout->addWidget(themeBox, 0, Qt::AlignLeft);
+
     QPushButton *openDataButton = new QPushButton("Открыть папку данных MyLauncher", settingsPage);
     QPushButton *refreshReportButton = new QPushButton("Обновить system-info.txt", settingsPage);
     QPushButton *showReportButton = new QPushButton("Показать информацию о системе", settingsPage);
@@ -148,16 +162,41 @@ MainWindow::MainWindow(QWidget *parent)
     layout->addWidget(content, 1);
     setCentralWidget(root);
 
-    setStyleSheet(
-        "QWidget#root {"
-        " background: qlineargradient(x1:0, y1:0, x2:0, y2:1,"
-        " stop:0 #183b68, stop:0.55 #263f60, stop:1 #d9e3ed);"
-        "}"
-        "QFrame#sidebar { background: rgba(8,18,32,175); border-radius: 12px; }"
-        "QLabel { color: white; }"
-        "QPushButton { background: rgba(255,255,255,35); color: white;"
-        " border: 1px solid rgba(255,255,255,55); border-radius: 8px; padding: 10px 16px; }"
-        "QPushButton:hover { background: rgba(255,255,255,55); }");
+    const QString savedTheme = QSettings("MyLauncher", "MyLauncher")
+        .value("appearance/theme", "ocean").toString();
+    int themeIndex = themeBox->findData(savedTheme);
+    if (themeIndex < 0)
+        themeIndex = 0;
+    themeBox->setCurrentIndex(themeIndex);
+
+    const auto applyTheme = [root](const QString &theme) {
+        QString top = "#183b68";
+        QString middle = "#263f60";
+        QString bottom = "#d9e3ed";
+        if (theme == "midnight") {
+            top = "#090e1b"; middle = "#17243a"; bottom = "#35445b";
+        } else if (theme == "aurora") {
+            top = "#063b43"; middle = "#17616a"; bottom = "#b8d8d2";
+        } else if (theme == "sunset") {
+            top = "#38204f"; middle = "#70466f"; bottom = "#e3c4c8";
+        }
+        root->setStyleSheet(
+            QString("QWidget#root { background: qlineargradient(x1:0, y1:0, x2:0, y2:1, "
+                    "stop:0 %1, stop:0.55 %2, stop:1 %3); }").arg(top, middle, bottom) +
+            " QFrame#sidebar { background: rgba(8,18,32,175); border-radius: 12px; }"
+            " QLabel { color: white; }"
+            " QPushButton { background: rgba(255,255,255,35); color: white;"
+            " border: 1px solid rgba(255,255,255,55); border-radius: 8px; padding: 10px 16px; }"
+            " QPushButton:hover { background: rgba(255,255,255,55); }");
+    };
+    applyTheme(themeBox->currentData().toString());
+    connect(themeBox, static_cast<void (QComboBox::*)(int)>(&QComboBox::currentIndexChanged),
+            this, [themeBox, applyTheme](int index) {
+        const QString theme = themeBox->itemData(index).toString();
+        QSettings settings("MyLauncher", "MyLauncher");
+        settings.setValue("appearance/theme", theme);
+        applyTheme(theme);
+    });
 
     const QString reportPath = saveSystemReport(collectSystemInfo());
     if (!reportPath.isEmpty())
