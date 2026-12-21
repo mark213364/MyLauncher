@@ -18,10 +18,10 @@ jobs:
         include:
           - name: windows-x86
             qt-arch: win32_mingw73
-            mingw-dir: mingw730_32
+            mingw-tool: qt.tools.win32_mingw730
           - name: windows-x64
             qt-arch: win64_mingw73
-            mingw-dir: mingw730_64
+            mingw-tool: qt.tools.win64_mingw730
     name: ${{ matrix.name }}
     steps:
       - uses: actions/checkout@v4
@@ -31,7 +31,8 @@ jobs:
         with:
           version: '5.12.12'
           arch: ${{ matrix.qt-arch }}
-          tools: 'tools_mingw,qt.tools.${{ matrix.mingw-dir }}'
+          tools: 'tools_mingw,${{ matrix.mingw-tool }}'
+          add-tools-to-path: true
           cache: true
 
       - name: Configure
