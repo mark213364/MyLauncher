@@ -58,7 +58,7 @@ static QString saveSystemReport(const SystemInfo &info)
 MainWindow::MainWindow(QWidget *parent)
     : QMainWindow(parent), pages(0), statusLabel(0)
 {
-    setWindowTitle("MineHub");
+    setWindowTitle("Kryvoryn");
 #ifdef Q_OS_ANDROID
     resize(390, 760);
     setMinimumSize(320, 480);
