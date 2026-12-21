@@ -180,7 +180,7 @@ MainWindow::MainWindow(QWidget *parent)
     accountButtons->addStretch();
     accountsLayout->addLayout(accountButtons);
     const auto refreshAccounts = [=]() {
-        QSettings settings("MyLauncher", "MyLauncher");
+        QSettings settings("Kryvoryn", "MyLauncher");
         QStringList names = settings.value("accounts/profiles").toStringList();
         const QString legacy = settings.value("accounts/offlineName", "Player").toString();
         if (names.isEmpty()) names << legacy;
@@ -200,7 +200,7 @@ MainWindow::MainWindow(QWidget *parent)
             QMessageBox::warning(this, "Аккаунты", "Ник должен содержать 3–16 латинских букв, цифр или подчёркиваний.");
             return;
         }
-        QSettings settings("MyLauncher", "MyLauncher");
+        QSettings settings("Kryvoryn", "MyLauncher");
         QStringList names = settings.value("accounts/profiles").toStringList();
         if (!names.contains(name)) names << name;
         settings.setValue("accounts/profiles", names);
@@ -211,7 +211,7 @@ MainWindow::MainWindow(QWidget *parent)
         QListWidgetItem *item = accountList->currentItem();
         if (!item) return;
         const QString name = item->data(Qt::UserRole).toString();
-        QSettings settings("MyLauncher", "MyLauncher");
+        QSettings settings("Kryvoryn", "MyLauncher");
         settings.setValue("accounts/activeName", name);
         settings.setValue("accounts/offlineName", name);
         refreshAccounts();
@@ -220,7 +220,7 @@ MainWindow::MainWindow(QWidget *parent)
         QListWidgetItem *item = accountList->currentItem();
         if (!item) return;
         const QString name = item->data(Qt::UserRole).toString();
-        QSettings settings("MyLauncher", "MyLauncher");
+        QSettings settings("Kryvoryn", "MyLauncher");
         QStringList names = settings.value("accounts/profiles").toStringList();
         names.removeAll(name);
         if (names.isEmpty()) names << "Player";
@@ -259,7 +259,7 @@ MainWindow::MainWindow(QWidget *parent)
     serverButtons->addStretch();
     serversLayout->addLayout(serverButtons);
     const auto refreshServers = [=]() {
-        QSettings settings("MyLauncher", "MyLauncher");
+        QSettings settings("Kryvoryn", "MyLauncher");
         const QStringList entries = settings.value("servers/entries").toStringList();
         serverList->clear();
         for (int i = 0; i < entries.size(); ++i) {
@@ -279,7 +279,7 @@ MainWindow::MainWindow(QWidget *parent)
             QMessageBox::warning(this, "Серверы", "Некорректный адрес сервера.");
             return;
         }
-        QSettings settings("MyLauncher", "MyLauncher");
+        QSettings settings("Kryvoryn", "MyLauncher");
         QStringList entries = settings.value("servers/entries").toStringList();
         entries << name + "|" + address;
         settings.setValue("servers/entries", entries);
@@ -288,7 +288,7 @@ MainWindow::MainWindow(QWidget *parent)
     connect(removeServerButton, &QPushButton::clicked, this, [=]() {
         QListWidgetItem *item = serverList->currentItem();
         if (!item) return;
-        QSettings settings("MyLauncher", "MyLauncher");
+        QSettings settings("Kryvoryn", "MyLauncher");
         QStringList entries = settings.value("servers/entries").toStringList();
         const QString address = item->data(Qt::UserRole).toString();
         for (int i = entries.size() - 1; i >= 0; --i)
@@ -305,7 +305,7 @@ MainWindow::MainWindow(QWidget *parent)
     connect(joinServerButton, &QPushButton::clicked, this, [=]() {
         QListWidgetItem *item = serverList->currentItem();
         if (!item) return;
-        QSettings settings("MyLauncher", "MyLauncher");
+        QSettings settings("Kryvoryn", "MyLauncher");
         settings.setValue("servers/quickJoin", item->data(Qt::UserRole).toString());
         nav->setCurrentRow(0);
         statusLabel->setText("Выбран сервер " + item->data(Qt::UserRole).toString() + ". Нажми «Играть».");
@@ -392,7 +392,7 @@ MainWindow::MainWindow(QWidget *parent)
         params.addQueryItem("limit", "30");
         url.setQuery(params);
         QNetworkRequest request(url);
-        request.setRawHeader("User-Agent", "MyLauncher/0.1 (mod browser)");
+        request.setRawHeader("User-Agent", "Kryvoryn/0.1 (mod browser)");
         request.setAttribute(QNetworkRequest::RedirectPolicyAttribute,
                              QNetworkRequest::NoLessSafeRedirectPolicy);
         modSearchStatus->setText("Поиск в Modrinth…");
@@ -448,7 +448,7 @@ MainWindow::MainWindow(QWidget *parent)
         if (!selected) return;
         const QString projectId = selected->data(Qt::UserRole + 1).toString();
         const QString type = selected->data(Qt::UserRole + 2).toString();
-        QSettings settings("MyLauncher", "MyLauncher");
+        QSettings settings("Kryvoryn", "MyLauncher");
         const QString gameDirectory = settings.value("minecraft/directory",
             QDir(QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation)).filePath(".minecraft")).toString();
         const QString gameVersion = playVersionBox->currentData().toString();
@@ -470,7 +470,7 @@ MainWindow::MainWindow(QWidget *parent)
         modSearchStatus->setText("Проверяю совместимость с Minecraft " + gameVersion + "…");
         installModButton->setEnabled(false);
         QNetworkRequest versionRequest(versionsUrl);
-        versionRequest.setRawHeader("User-Agent", "MyLauncher/0.1 (mod installer)");
+        versionRequest.setRawHeader("User-Agent", "Kryvoryn/0.1 (mod installer)");
         QNetworkReply *versionReply = modsNetwork->get(versionRequest);
         connect(versionReply, &QNetworkReply::finished, this, [=]() {
             const QByteArray data = versionReply->readAll();
@@ -510,7 +510,7 @@ MainWindow::MainWindow(QWidget *parent)
             }
             modSearchStatus->setText("Загружаю " + filename + "…");
             QNetworkRequest fileRequest(fileUrl);
-            fileRequest.setRawHeader("User-Agent", "MyLauncher/0.1 (mod installer)");
+            fileRequest.setRawHeader("User-Agent", "Kryvoryn/0.1 (mod installer)");
             QNetworkReply *fileReply = modsNetwork->get(fileRequest);
             connect(fileReply, &QNetworkReply::finished, this, [=]() {
                 const QByteArray bytes = fileReply->readAll();
@@ -616,10 +616,10 @@ MainWindow::MainWindow(QWidget *parent)
         const QString loader = loaderTypeBox->currentData().toString();
         const QString baseVersion = minecraftVersionsBox->currentData().toString();
         if (baseVersion.isEmpty()) {
-            QMessageBox::information(this, "MyLauncher", "Сначала выбери базовую версию Minecraft.");
+            QMessageBox::information(this, "Kryvoryn", "Сначала выбери базовую версию Minecraft.");
             return;
         }
-        QSettings settings("MyLauncher", "MyLauncher");
+        QSettings settings("Kryvoryn", "MyLauncher");
         settings.setValue("versions/loader", loader);
         settings.setValue("versions/loaderGameVersion", baseVersion);
         QString url;
@@ -673,7 +673,7 @@ MainWindow::MainWindow(QWidget *parent)
 
     const auto refreshPlayAction = [=]() {
         const QString id = playVersionBox->currentData().toString();
-        QSettings settings("MyLauncher", "MyLauncher");
+        QSettings settings("Kryvoryn", "MyLauncher");
         const QString gameDir = settings.value("minecraft/directory",
             QDir(QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation)).filePath(".minecraft")).toString();
         const QString versionDir = QDir(gameDir).filePath("versions/" + id);
@@ -688,12 +688,12 @@ MainWindow::MainWindow(QWidget *parent)
     connect(playVersionBox, static_cast<void (QComboBox::*)(int)>(&QComboBox::currentIndexChanged),
             this, [refreshPlayAction](int) { refreshPlayAction(); });
     connect(playButton, &QPushButton::clicked, this, [=]() {
-        QSettings settings("MyLauncher", "MyLauncher");
+        QSettings settings("Kryvoryn", "MyLauncher");
         const QString playerName = settings.value("accounts/activeName",
             settings.value("accounts/offlineName", "Player")).toString();
         const QString versionId = playVersionBox->currentData().toString();
         if (versionId.isEmpty()) {
-            QMessageBox::information(this, "MyLauncher", "Сначала обновите каталог и выберите версию Minecraft.");
+            QMessageBox::information(this, "Kryvoryn", "Сначала обновите каталог и выберите версию Minecraft.");
             return;
         }
         const QString gameDirectory = settings.value("minecraft/directory",
@@ -784,7 +784,7 @@ MainWindow::MainWindow(QWidget *parent)
     connect(loadMetadataButton, &QPushButton::clicked, this, [=]() {
         const QString versionId = minecraftVersionsBox->currentData().toString();
         if (versionId.isEmpty()) {
-            QMessageBox::information(this, "MyLauncher", "Сначала загрузите каталог версий.");
+            QMessageBox::information(this, "Kryvoryn", "Сначала загрузите каталог версий.");
             return;
         }
         versionDetailsLabel->setText("Получение метаданных " + versionId + "…");
@@ -885,7 +885,7 @@ MainWindow::MainWindow(QWidget *parent)
     QLabel *backgroundPathLabel = new QLabel(settingsPage);
     backgroundPathLabel->setWordWrap(true);
     backgroundPathLabel->setStyleSheet("color: rgba(255,255,255,180);");
-    QSettings backgroundSettings("MyLauncher", "MyLauncher");
+    QSettings backgroundSettings("Kryvoryn", "MyLauncher");
     const QString savedBackground = backgroundSettings.value("appearance/backgroundImage").toString();
     backgroundPathLabel->setText(savedBackground.isEmpty() ? "Используется цветовой фон" : savedBackground);
     QPushButton *chooseBackgroundButton = new QPushButton("Выбрать фото…", settingsPage);
@@ -904,7 +904,7 @@ MainWindow::MainWindow(QWidget *parent)
     QLineEdit *minecraftPathEdit = new QLineEdit(settingsPage);
     const QString defaultMinecraftPath = QDir(QStandardPaths::writableLocation(
         QStandardPaths::GenericDataLocation)).filePath(".minecraft");
-    QSettings initialSettings("MyLauncher", "MyLauncher");
+    QSettings initialSettings("Kryvoryn", "MyLauncher");
     minecraftPathEdit->setText(initialSettings.value(
         "minecraft/directory", defaultMinecraftPath).toString());
     minecraftPathEdit->setMinimumWidth(0);
@@ -964,14 +964,14 @@ MainWindow::MainWindow(QWidget *parent)
     connect(installManagedJavaButton, &QPushButton::clicked, this, [=]() {
         const QString version = minecraftVersionEdit->text().trimmed();
         if (version.isEmpty()) {
-            QMessageBox::information(this, "MyLauncher", "Укажите версию Minecraft.");
+            QMessageBox::information(this, "Kryvoryn", "Укажите версию Minecraft.");
             return;
         }
-        QSettings settings("MyLauncher", "MyLauncher");
+        QSettings settings("Kryvoryn", "MyLauncher");
         const QString gameDirectory = settings.value(
             "minecraft/directory", minecraftPathEdit->text()).toString();
         if (gameDirectory.trimmed().isEmpty()) {
-            QMessageBox::warning(this, "MyLauncher", "Сначала укажите папку Minecraft.");
+            QMessageBox::warning(this, "Kryvoryn", "Сначала укажите папку Minecraft.");
             return;
         }
         installManagedJavaButton->setEnabled(false);
@@ -1005,12 +1005,12 @@ MainWindow::MainWindow(QWidget *parent)
         installManagedJavaButton->setEnabled(true);
         managedJavaProgressLabel->setText(message);
         if (!success) {
-            QMessageBox::warning(this, "MyLauncher — Java Runtime", message);
+            QMessageBox::warning(this, "Kryvoryn — Java Runtime", message);
             return;
         }
         JavaRuntime runtime;
         if (!JavaManager::inspect(executable, &runtime)) {
-            QMessageBox::warning(this, "MyLauncher",
+            QMessageBox::warning(this, "Kryvoryn",
                 "Runtime скачан, но не удалось проверить java.exe: " + executable);
             return;
         }
@@ -1020,12 +1020,12 @@ MainWindow::MainWindow(QWidget *parent)
             index = javaBox->count() - 1;
         }
         javaBox->setCurrentIndex(index);
-        QSettings settings("MyLauncher", "MyLauncher");
+        QSettings settings("Kryvoryn", "MyLauncher");
         settings.setValue("java/defaultExecutable", runtime.executable);
         refreshJavaCompatibility();
     });
     const auto scanJavaRuntimes = [=]() {
-        const QString previouslySelected = QSettings("MyLauncher", "MyLauncher")
+        const QString previouslySelected = QSettings("Kryvoryn", "MyLauncher")
             .value("java/defaultExecutable").toString();
         javaBox->clear();
         const QList<JavaRuntime> runtimes = JavaManager::discover();
@@ -1045,7 +1045,7 @@ MainWindow::MainWindow(QWidget *parent)
     connect(javaBox, static_cast<void (QComboBox::*)(int)>(&QComboBox::currentIndexChanged),
             this, [=](int index) {
         if (index >= 0 && javaBox->itemData(index).isValid()) {
-            QSettings settings("MyLauncher", "MyLauncher");
+            QSettings settings("Kryvoryn", "MyLauncher");
             settings.setValue("java/defaultExecutable", javaBox->itemData(index).toString());
         }
         refreshJavaCompatibility();
@@ -1059,7 +1059,7 @@ MainWindow::MainWindow(QWidget *parent)
             return;
         JavaRuntime runtime;
         if (!JavaManager::inspect(path, &runtime)) {
-            QMessageBox::warning(this, "MyLauncher",
+            QMessageBox::warning(this, "Kryvoryn",
                 "Не удалось получить сведения о Java. Убедитесь, что выбран исполняемый файл java.exe.");
             return;
         }
@@ -1070,7 +1070,7 @@ MainWindow::MainWindow(QWidget *parent)
             javaBox->addItem(runtime.displayName(), runtime.executable);
             javaBox->setCurrentIndex(javaBox->count() - 1);
         }
-        QSettings settings("MyLauncher", "MyLauncher");
+        QSettings settings("Kryvoryn", "MyLauncher");
         settings.setValue("java/defaultExecutable", runtime.executable);
         refreshJavaCompatibility();
     });
@@ -1087,7 +1087,7 @@ MainWindow::MainWindow(QWidget *parent)
         startupInfo.osVersion + "; архитектура " + startupInfo.osArchitecture +
         "; память: " + startupInfo.memory + "; " + javaStatus);
 
-    QPushButton *openDataButton = new QPushButton("Открыть папку данных MyLauncher", settingsPage);
+    QPushButton *openDataButton = new QPushButton("Открыть папку данных Kryvoryn", settingsPage);
     QPushButton *refreshReportButton = new QPushButton("Обновить system-info.txt", settingsPage);
     QPushButton *showReportButton = new QPushButton("Показать информацию о системе", settingsPage);
     settingsLayout->addWidget(openDataButton, 0, Qt::AlignLeft);
@@ -1132,7 +1132,7 @@ MainWindow::MainWindow(QWidget *parent)
         backgroundLabel->setText(en ? "Launcher background photo" : "Фоновое изображение");\n        chooseBackgroundButton->setText(en ? "Choose photo…" : "Выбрать фото…");\n        resetBackgroundButton->setText(en ? "Remove photo" : "Убрать фото");\n        minecraftFolderLabel->setText(en ? "Minecraft directory" : "Папка Minecraft");
         chooseMinecraftButton->setText(en ? "Choose folder…" : "Выбрать папку…");
         openMinecraftButton->setText(en ? "Open Minecraft folder" : "Открыть папку Minecraft");
-        openDataButton->setText(en ? "Open MyLauncher data folder" : "Открыть папку данных MyLauncher");
+        openDataButton->setText(en ? "Open Kryvoryn data folder" : "Открыть папку данных Kryvoryn");
         refreshReportButton->setText(en ? "Refresh system-info.txt" : "Обновить system-info.txt");
         showReportButton->setText(en ? "Show system information" : "Показать информацию о системе");
         hexLayout->itemAt(0)->widget()->setVisible(true);
@@ -1145,11 +1145,11 @@ MainWindow::MainWindow(QWidget *parent)
               startupInfo.osVersion + "; архитектура " + startupInfo.osArchitecture +
               "; память: " + startupInfo.memory + "; " +
               (startupInfo.javaPath.isEmpty() ? "Java не найдена в PATH" : "Java обнаружена: " + startupInfo.javaVersion));
-        QSettings settings("MyLauncher", "MyLauncher");
+        QSettings settings("Kryvoryn", "MyLauncher");
         settings.setValue("appearance/language", language);
     };
     int languageIndex = languageBox->findData(
-        QSettings("MyLauncher", "MyLauncher").value("appearance/language", "ru").toString());
+        QSettings("Kryvoryn", "MyLauncher").value("appearance/language", "ru").toString());
     languageBox->setCurrentIndex(languageIndex < 0 ? 0 : languageIndex);
     applyLanguage(languageBox->currentData().toString());
     connect(languageBox, static_cast<void (QComboBox::*)(int)>(&QComboBox::currentIndexChanged),
@@ -1168,14 +1168,14 @@ MainWindow::MainWindow(QWidget *parent)
             QMessageBox::warning(this, "MineHub", "Не удалось открыть выбранное изображение.");
             return;
         }
-        QSettings settings("MyLauncher", "MyLauncher");
+        QSettings settings("Kryvoryn", "MyLauncher");
         settings.setValue("appearance/backgroundImage", QDir::toNativeSeparators(selected));
         backgroundPathLabel->setText(QDir::toNativeSeparators(selected));
         statusLabel->setText("Фото фона сохранено.");
         Q_UNUSED(reader);
     });
     connect(resetBackgroundButton, &QPushButton::clicked, this, [backgroundPathLabel]() {
-        QSettings settings("MyLauncher", "MyLauncher");
+        QSettings settings("Kryvoryn", "MyLauncher");
         settings.remove("appearance/backgroundImage");
         backgroundPathLabel->setText("Используется цветовой фон");
         statusLabel->setText("Фото фона убрано.");
@@ -1186,7 +1186,7 @@ MainWindow::MainWindow(QWidget *parent)
             this, "Выберите папку Minecraft", minecraftPathEdit->text());
         if (!selected.isEmpty()) {
             minecraftPathEdit->setText(QDir::cleanPath(selected));
-            QSettings settings("MyLauncher", "MyLauncher");
+            QSettings settings("Kryvoryn", "MyLauncher");
             settings.setValue("minecraft/directory", QDir::cleanPath(selected));
             statusLabel->setText("Папка Minecraft сохранена");
         }
@@ -1197,7 +1197,7 @@ MainWindow::MainWindow(QWidget *parent)
         if (!rawPath.isEmpty()) {
             const QString path = QDir::cleanPath(rawPath);
             minecraftPathEdit->setText(path);
-            QSettings settings("MyLauncher", "MyLauncher");
+            QSettings settings("Kryvoryn", "MyLauncher");
             settings.setValue("minecraft/directory", path);
         }
     });
@@ -1205,7 +1205,7 @@ MainWindow::MainWindow(QWidget *parent)
     connect(openMinecraftButton, &QPushButton::clicked, this, [this, minecraftPathEdit]() {
         const QString path = minecraftPathEdit->text().trimmed();
         if (path.isEmpty() || !QDir(path).exists()) {
-            QMessageBox::warning(this, "MyLauncher",
+            QMessageBox::warning(this, "Kryvoryn",
                 "Папка не существует. Выберите существующую папку или создайте её в проводнике.");
             return;
         }
@@ -1215,7 +1215,7 @@ MainWindow::MainWindow(QWidget *parent)
     connect(openDataButton, &QPushButton::clicked, this, []() {
         const QString path = appDataDirectory();
         if (!QDesktopServices::openUrl(QUrl::fromLocalFile(path))) {
-            QMessageBox::warning(0, "MyLauncher",
+            QMessageBox::warning(0, "Kryvoryn",
                 "Не удалось открыть папку данных:\n" + path);
         }
     });
@@ -1224,12 +1224,12 @@ MainWindow::MainWindow(QWidget *parent)
         const SystemInfo info = collectSystemInfo();
         const QString path = saveSystemReport(info);
         if (path.isEmpty()) {
-            QMessageBox::warning(this, "MyLauncher",
+            QMessageBox::warning(this, "Kryvoryn",
                 "Не удалось записать system-info.txt. Проверьте права доступа к папке данных.");
             return;
         }
         statusLabel->setText("Отчёт системы обновлён");
-        QMessageBox::information(this, "MyLauncher",
+        QMessageBox::information(this, "Kryvoryn",
             "Отчёт обновлён:\n" + path);
     });
 
@@ -1251,7 +1251,7 @@ MainWindow::MainWindow(QWidget *parent)
     layout->addWidget(content, 1);
     setCentralWidget(root);
 
-    QSettings appearanceSettings("MyLauncher", "MyLauncher");
+    QSettings appearanceSettings("Kryvoryn", "MyLauncher");
     const QString savedTheme = appearanceSettings.value("appearance/theme", "ocean").toString();
     int themeIndex = themeBox->findData(savedTheme);
     if (themeIndex < 0)
@@ -1298,7 +1298,7 @@ MainWindow::MainWindow(QWidget *parent)
         else if (direction == "diagonal")
             geometry = "x1:0, y1:0, x2:1, y2:1";
 
-        QSettings appearance("MyLauncher", "MyLauncher");
+        QSettings appearance("Kryvoryn", "MyLauncher");
         const QString backgroundImage = appearance.value("appearance/backgroundImage").toString();
         QString rootBackground = QString("QWidget#root { background: qlineargradient(%1, stop:0 %2, stop:1 %3); }")
                 .arg(geometry, first.name(), last.name());
@@ -1333,7 +1333,7 @@ MainWindow::MainWindow(QWidget *parent)
             " QScrollBar:vertical { width: 0px; }"
             " QToolTip { color: white; background: #101d30; border: 1px solid #53677f; }");
 
-        QSettings settings("MyLauncher", "MyLauncher");
+        QSettings settings("Kryvoryn", "MyLauncher");
         settings.setValue("appearance/startColor", first.name(QColor::HexRgb));
         settings.setValue("appearance/endColor", last.name(QColor::HexRgb));
         settings.setValue("appearance/direction", direction);
@@ -1346,7 +1346,7 @@ MainWindow::MainWindow(QWidget *parent)
 
     connect(themeBox, static_cast<void (QComboBox::*)(int)>(&QComboBox::currentIndexChanged),
             this, [themeBox, setPresetColors, applyCustomTheme](int index) {
-        QSettings settings("MyLauncher", "MyLauncher");
+        QSettings settings("Kryvoryn", "MyLauncher");
         settings.setValue("appearance/theme", themeBox->itemData(index).toString());
         setPresetColors(index);
         applyCustomTheme();
@@ -1358,7 +1358,7 @@ MainWindow::MainWindow(QWidget *parent)
             this, [applyCustomTheme](int) { applyCustomTheme(); });
     applyCustomTheme();
 
-        QSettings firstRunSettings("MyLauncher", "MyLauncher");
+        QSettings firstRunSettings("Kryvoryn", "MyLauncher");
     if (!firstRunSettings.value("setup/completed", false).toBool()) {
         QDialog setupDialog(this);
         setupDialog.setWindowTitle("Первый запуск MyLauncher");
