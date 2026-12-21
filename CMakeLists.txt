@@ -57,6 +57,13 @@ else()
         OPTIONAL
     )
 
+    if(CMAKE_SIZEOF_VOID_P EQUAL 8)
+        set(MYLAUNCHER_PACKAGE_ARCH "x64")
+    else()
+        set(MYLAUNCHER_PACKAGE_ARCH "x86")
+    endif()
+
+    set(CPACK_PACKAGE_FILE_NAME "MyLauncher-${PROJECT_VERSION}-${MYLAUNCHER_PACKAGE_ARCH}")
     set(CPACK_PACKAGE_NAME "MyLauncher")
     set(CPACK_PACKAGE_VENDOR "MyLauncher contributors")
     set(CPACK_PACKAGE_DESCRIPTION_SUMMARY "Minecraft Java Edition Launcher")
