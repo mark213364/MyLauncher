@@ -46,6 +46,12 @@ jobs:
       - name: Сборка лаунчера
         run: cmake --build build --parallel
 
+      - name: Развёртывание библиотек Qt
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force build/qt-deploy | Out-Null
+          windeployqt --release --no-translations --dir build/qt-deploy build/MyLauncher.exe
+
       - name: Подготовка файлов приложения
         shell: pwsh
         run: |
