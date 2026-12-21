@@ -15,6 +15,8 @@ add_executable(MyLauncher
     src/systeminfo.h
     src/javamanager.cpp
     src/javamanager.h
+    src/javaruntimeinstaller.cpp
+    src/javaruntimeinstaller.h
     src/minecraftversionmanager.cpp
     src/minecraftversionmanager.h
 )
