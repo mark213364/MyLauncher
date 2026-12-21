@@ -22,6 +22,7 @@
 #include <QSettings>
 #include <QStandardPaths>
 #include <QStackedWidget>
+#include <QScrollArea>
 #include <QUrl>
 #include <QVBoxLayout>
 
@@ -41,29 +42,51 @@ MainWindow::MainWindow(QWidget *parent)
     : QMainWindow(parent), pages(0), statusLabel(0)
 {
     setWindowTitle("MyLauncher — Alpha 0.1");
+#ifdef Q_OS_ANDROID
+    resize(390, 760);
+    setMinimumSize(320, 480);
+#else
     resize(1000, 650);
     setMinimumSize(760, 500);
+#endif
 
     QWidget *root = new QWidget(this);
     root->setObjectName("root");
     QHBoxLayout *layout = new QHBoxLayout(root);
+#ifdef Q_OS_ANDROID
+    layout->setContentsMargins(7, 7, 7, 7);
+    layout->setSpacing(7);
+#else
     layout->setContentsMargins(18, 18, 18, 18);
     layout->setSpacing(16);
+#endif
 
     QFrame *sidebar = new QFrame(root);
     sidebar->setObjectName("sidebar");
+#ifdef Q_OS_ANDROID
+    sidebar->setFixedWidth(112);
+#else
     sidebar->setFixedWidth(205);
+#endif
     QVBoxLayout *side = new QVBoxLayout(sidebar);
     side->setContentsMargins(14, 18, 14, 14);
 
     QLabel *brand = new QLabel("MyLauncher", sidebar);
+#ifdef Q_OS_ANDROID
+    brand->setStyleSheet("font-size: 15px; font-weight: 700; color: white;");
+#else
     brand->setStyleSheet("font-size: 22px; font-weight: 700; color: white;");
+#endif
     side->addWidget(brand);
 
     QLabel *subtitle = new QLabel("Minecraft launcher", sidebar);
     subtitle->setStyleSheet("color: rgba(255,255,255,170);");
     side->addWidget(subtitle);
+#ifdef Q_OS_ANDROID
+    side->addSpacing(8);
+#else
     side->addSpacing(22);
+#endif
 
     QListWidget *nav = new QListWidget(sidebar);
     nav->addItems(QStringList()
@@ -107,7 +130,11 @@ MainWindow::MainWindow(QWidget *parent)
     latestReleaseLabel->setStyleSheet("font-size: 16px; font-weight: 600; color: white;");
     versionsLayout->addWidget(latestReleaseLabel);
     QComboBox *minecraftVersionsBox = new QComboBox(versionsPage);
+#ifdef Q_OS_ANDROID
+    minecraftVersionsBox->setMinimumWidth(220);
+#else
     minecraftVersionsBox->setMinimumWidth(360);
+#endif
     versionsLayout->addWidget(minecraftVersionsBox, 0, Qt::AlignLeft);
     QHBoxLayout *versionActions = new QHBoxLayout;
     QPushButton *refreshVersionsButton = new QPushButton("Обновить список", versionsPage);
@@ -174,7 +201,11 @@ MainWindow::MainWindow(QWidget *parent)
     populateMinecraftVersions();
     if (versionManager->versions().isEmpty())
         versionManager->refresh();
-    pages->addWidget(versionsPage);
+    QScrollArea *versionsScroll = new QScrollArea(root);
+    versionsScroll->setWidgetResizable(true);
+    versionsScroll->setFrameShape(QFrame::NoFrame);
+    versionsScroll->setWidget(versionsPage);
+    pages->addWidget(versionsScroll);
 
     QWidget *settingsPage = new QWidget;
     QVBoxLayout *settingsLayout = new QVBoxLayout(settingsPage);
@@ -252,7 +283,11 @@ MainWindow::MainWindow(QWidget *parent)
     QSettings initialSettings("MyLauncher", "MyLauncher");
     minecraftPathEdit->setText(initialSettings.value(
         "minecraft/directory", defaultMinecraftPath).toString());
+#ifdef Q_OS_ANDROID
+    minecraftPathEdit->setMinimumWidth(220);
+#else
     minecraftPathEdit->setMinimumWidth(360);
+#endif
     settingsLayout->addWidget(minecraftPathEdit);
 
     QPushButton *chooseMinecraftButton = new QPushButton("Выбрать папку…", settingsPage);
@@ -271,7 +306,11 @@ MainWindow::MainWindow(QWidget *parent)
     javaDescription->setStyleSheet("color: rgba(255,255,255,190);");
     settingsLayout->addWidget(javaDescription);
     QComboBox *javaBox = new QComboBox(settingsPage);
+#ifdef Q_OS_ANDROID
+    javaBox->setMinimumWidth(220);
+#else
     javaBox->setMinimumWidth(420);
+#endif
     settingsLayout->addWidget(javaBox, 0, Qt::AlignLeft);
     QHBoxLayout *javaButtons = new QHBoxLayout;
     QPushButton *scanJavaButton = new QPushButton("Найти Java", settingsPage);
@@ -436,7 +475,11 @@ MainWindow::MainWindow(QWidget *parent)
     settingsLayout->addWidget(refreshReportButton, 0, Qt::AlignLeft);
     settingsLayout->addWidget(showReportButton, 0, Qt::AlignLeft);
     settingsLayout->addStretch();
-    pages->addWidget(settingsPage);
+    QScrollArea *settingsScroll = new QScrollArea(root);
+    settingsScroll->setWidgetResizable(true);
+    settingsScroll->setFrameShape(QFrame::NoFrame);
+    settingsScroll->setWidget(settingsPage);
+    pages->addWidget(settingsScroll);
 
     connect(nav, SIGNAL(currentRowChanged(int)),
             pages, SLOT(setCurrentIndex(int)));
