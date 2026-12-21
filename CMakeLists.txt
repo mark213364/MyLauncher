@@ -19,6 +19,8 @@ set(MYLAUNCHER_SOURCES
     src/javaruntimeinstaller.h
     src/minecraftversionmanager.cpp
     src/minecraftversionmanager.h
+    src/minecraftlauncher.cpp
+    src/minecraftlauncher.h
 )
 
 if(ANDROID)
