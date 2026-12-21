@@ -1,5 +1,5 @@
-name: MyLauncher — Android APK (ARM64 + ARMv7)
-run-name: Android APK ARM64 + ARMv7 — ${{ github.ref_name }}
+name: Сборка Android
+run-name: Сборка Android
 
 on:
   workflow_dispatch:
