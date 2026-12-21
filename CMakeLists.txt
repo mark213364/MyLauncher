@@ -5,7 +5,7 @@ set(CMAKE_CXX_STANDARD 11)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_AUTOMOC ON)
 
-find_package(Qt5 5.12 REQUIRED COMPONENTS Widgets)
+find_package(Qt5 5.12 REQUIRED COMPONENTS Widgets Network)
 
 add_executable(MyLauncher
     src/main.cpp
@@ -15,9 +15,11 @@ add_executable(MyLauncher
     src/systeminfo.h
     src/javamanager.cpp
     src/javamanager.h
+    src/minecraftversionmanager.cpp
+    src/minecraftversionmanager.h
 )
 
-target_link_libraries(MyLauncher PRIVATE Qt5::Widgets)
+target_link_libraries(MyLauncher PRIVATE Qt5::Widgets Qt5::Network)
 
 if(WIN32)
     target_link_libraries(MyLauncher PRIVATE version)
