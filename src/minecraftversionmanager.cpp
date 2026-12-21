@@ -2,6 +2,7 @@
 #include "systeminfo.h"
 
 #include <QDir>
+#include <QCryptographicHash>
 #include <QFile>
 #include <QFileInfo>
 #include <QJsonArray>
@@ -102,7 +103,7 @@ void MinecraftVersionManager::loadCache()
 
 void MinecraftVersionManager::refresh()
 {
-    QNetworkRequest request(QUrl(ManifestUrl));
+    QNetworkRequest request = QNetworkRequest(QUrl(QString::fromLatin1(ManifestUrl)));
     request.setRawHeader("User-Agent", "MyLauncher/0.1 (Minecraft version catalog)");
     request.setAttribute(QNetworkRequest::FollowRedirectsAttribute, true);
 
@@ -155,9 +156,13 @@ void MinecraftVersionManager::fetchVersionMetadata(const QString &versionId)
             const QByteArray bytes = cached.readAll();
             QJsonParseError parseError;
             const QJsonDocument doc = QJsonDocument::fromJson(bytes, &parseError);
-            if (parseError.error == QJsonParseError::NoError && doc.isObject()) {
+            const QByteArray actualHash = QCryptographicHash::hash(
+                bytes, QCryptographicHash::Sha1).toHex();
+            const bool hashMatches = version.sha1.isEmpty() ||
+                actualHash.compare(version.sha1.toLatin1(), Qt::CaseInsensitive) == 0;
+            if (parseError.error == QJsonParseError::NoError && doc.isObject() && hashMatches) {
                 emit metadataReady(versionId, true,
-                    "Метаданные версии уже есть в кеше (" +
+                    "Проверенные метаданные версии взяты из кеша (" +
                     QString::number(bytes.size()) + " байт).");
                 return;
             }
@@ -167,7 +172,8 @@ void MinecraftVersionManager::fetchVersionMetadata(const QString &versionId)
         request.setRawHeader("User-Agent", "MyLauncher/0.1 (Minecraft version metadata)");
         request.setAttribute(QNetworkRequest::FollowRedirectsAttribute, true);
         QNetworkReply *reply = network->get(request);
-        connect(reply, &QNetworkReply::finished, this, [this, reply, versionId]() {
+        const QString expectedSha1 = version.sha1;
+        connect(reply, &QNetworkReply::finished, this, [this, reply, versionId, expectedSha1]() {
             const QByteArray bytes = reply->readAll();
             const QNetworkReply::NetworkError networkError = reply->error();
             const QString errorText = reply->errorString();
@@ -178,6 +184,18 @@ void MinecraftVersionManager::fetchVersionMetadata(const QString &versionId)
                 return;
             }
 
+            if (bytes.size() > 32 * 1024 * 1024) {
+                emit metadataReady(versionId, false, "Метаданные превышают допустимый размер 32 МБ.");
+                return;
+            }
+            const QByteArray actualHash = QCryptographicHash::hash(
+                bytes, QCryptographicHash::Sha1).toHex();
+            if (!expectedSha1.isEmpty() &&
+                actualHash.compare(expectedSha1.toLatin1(), Qt::CaseInsensitive) != 0) {
+                emit metadataReady(versionId, false, "SHA-1 метаданных не совпадает с манифестом Mojang.");
+                return;
+            }
+
             QJsonParseError parseError;
             const QJsonDocument doc = QJsonDocument::fromJson(bytes, &parseError);
             if (parseError.error != QJsonParseError::NoError || !doc.isObject()) {
@@ -185,6 +203,7 @@ void MinecraftVersionManager::fetchVersionMetadata(const QString &versionId)
                 return;
             }
 
+            QDir().mkpath(QFileInfo(metadataCachePath(versionId)).absolutePath());
             QSaveFile cache(metadataCachePath(versionId));
             if (!cache.open(QIODevice::WriteOnly) || cache.write(bytes) != bytes.size() ||
                 !cache.commit()) {
