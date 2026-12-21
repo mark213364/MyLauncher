@@ -535,7 +535,25 @@ MainWindow::MainWindow(QWidget *parent)
                     modSearchStatus->setText("Проверка SHA-1 не пройдена. Файл отклонён.");
                     return;
                 }
-                const QString targetDir = QDir(gameDirectory).filePath(destinationFolder);
+                QString targetDir = QDir(gameDirectory).filePath(destinationFolder);
+                if (type == "datapack") {
+                    const QString savesRoot = QDir(gameDirectory).filePath("saves");
+                    const QString worldDir = QFileDialog::getExistingDirectory(
+                        this, "Выберите папку мира для датапака", savesRoot);
+                    if (worldDir.isEmpty()) {
+                        modSearchStatus->setText("Установка датапака отменена.");
+                        return;
+                    }
+                    const QString canonicalSaves = QFileInfo(savesRoot).canonicalFilePath();
+                    const QString canonicalWorld = QFileInfo(worldDir).canonicalFilePath();
+                    if (canonicalSaves.isEmpty() || canonicalWorld.isEmpty() ||
+                        !(canonicalWorld == canonicalSaves ||
+                          canonicalWorld.startsWith(canonicalSaves + QDir::separator()))) {
+                        modSearchStatus->setText("Выберите папку мира внутри .minecraft/saves.");
+                        return;
+                    }
+                    targetDir = QDir(worldDir).filePath("datapacks");
+                }
                 if (!QDir().mkpath(targetDir)) {
                     modSearchStatus->setText("Не удалось создать папку " + targetDir);
                     return;
