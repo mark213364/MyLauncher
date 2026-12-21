@@ -49,7 +49,7 @@ bool JavaManager::inspect(const QString &path, JavaRuntime *runtime)
         return false;
 
     QRegularExpression versionPattern(
-        "java\\.version\\s*=\\s*([^\\s]+)|version\\s+\\"([^\\"]+)\\"",
+        "java\\.version\\s*=\\s*([^\\s]+)|version\\s+\\x22([^\\x22]+)\\x22",
         QRegularExpression::CaseInsensitiveOption);
     QRegularExpressionMatch versionMatch = versionPattern.match(output);
     QString version = versionMatch.hasMatch()
