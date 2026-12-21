@@ -25,6 +25,7 @@
 #include <QClipboard>
 #include <QRegularExpression>
 #include <QSaveFile>
+#include <QCryptographicHash>
 #include <QFileInfo>
 #include <QPushButton>
 #include <QSettings>
@@ -516,6 +517,21 @@ MainWindow::MainWindow(QWidget *parent)
                 installModButton->setEnabled(true);
                 if (!fileOk) {
                     modSearchStatus->setText("Ошибка загрузки файла: " + fileError);
+                    return;
+                }
+                const QJsonObject hashes = primaryFile.value("hashes").toObject();
+                const QString expectedSha512 = hashes.value("sha512").toString();
+                const QString expectedSha1 = hashes.value("sha1").toString();
+                if (!expectedSha512.isEmpty() &&
+                    QCryptographicHash::hash(bytes, QCryptographicHash::Sha512).toHex()
+                        .compare(expectedSha512.toLatin1(), Qt::CaseInsensitive) != 0) {
+                    modSearchStatus->setText("Проверка SHA-512 не пройдена. Файл отклонён.");
+                    return;
+                }
+                if (expectedSha512.isEmpty() && !expectedSha1.isEmpty() &&
+                    QCryptographicHash::hash(bytes, QCryptographicHash::Sha1).toHex()
+                        .compare(expectedSha1.toLatin1(), Qt::CaseInsensitive) != 0) {
+                    modSearchStatus->setText("Проверка SHA-1 не пройдена. Файл отклонён.");
                     return;
                 }
                 const QString targetDir = QDir(gameDirectory).filePath(destinationFolder);
