@@ -48,7 +48,6 @@ jobs:
         run: |
           New-Item -ItemType Directory -Force build/qt-deploy | Out-Null
           windeployqt --release --no-translations --dir build/qt-deploy build/MyLauncher.exe
-          Copy-Item build/MyLauncher.exe build/qt-deploy/MyLauncher.exe -Force
 
       - name: Create NSIS installer and portable ZIP
         shell: pwsh
