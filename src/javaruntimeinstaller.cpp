@@ -36,7 +36,12 @@ QString JavaRuntimeInstaller::componentForMinecraft(const QString &version)
             ++end;
         patch = patchText.left(end).toInt();
     }
-    if (!okMajor || !okMinor || major != 1)
+    if (!okMajor || !okMinor)
+        return QString();
+    // Minecraft 26.x moves to Java 25; 1.21+ and 1.20.5+ use Java 21.
+    if (major >= 26)
+        return "java-runtime-epsilon";
+    if (major != 1)
         return QString();
     if (minor >= 21 || (minor == 20 && patch >= 5))
         return "java-runtime-delta";
@@ -63,7 +68,9 @@ void JavaRuntimeInstaller::installForMinecraft(const QString &minecraftVersion,
         emit installationFinished(false, QString(), "Пока автоматическая установка Java реализована только для Windows.");
         return;
     }
-    platform = QSysInfo::WordSize == 64 ? "windows-x64" : "windows-x86";
+    const QString nativeArch = QSysInfo::currentCpuArchitecture().toLower();
+    const bool native64 = nativeArch.contains("64") || nativeArch.contains("aarch64");
+    platform = native64 ? "windows-x64" : "windows-x86";
     runtimeRoot = QDir(minecraftDirectory).filePath(
         QString("runtime/%1/%2").arg(component, platform));
     javaPath = QDir(runtimeRoot).filePath("bin/java.exe");
@@ -92,7 +99,8 @@ void JavaRuntimeInstaller::requestRuntimeIndex()
             finish(false, "Индекс Java Runtime от Mojang имеет неверный формат.");
             return;
         }
-        const QJsonArray releases = document.object().value(component).toArray();
+        const QJsonObject platformRuntimes = document.object().value(platform).toObject();
+        const QJsonArray releases = platformRuntimes.value(component).toArray();
         if (releases.isEmpty()) {
             finish(false, "Mojang не предоставляет компонент " + component +
                           " для платформы " + platform + ".");
@@ -106,7 +114,8 @@ void JavaRuntimeInstaller::requestComponentManifest(const QJsonObject &release)
 {
     const QJsonObject manifest = release.value("manifest").toObject();
     const QUrl url(manifest.value("url").toString());
-    if (url.scheme() != "https" || url.host() != "launchermeta.mojang.com") {
+    if (url.scheme() != "https" || url.host() != "launchermeta.mojang.com" &&
+        url.host() != "piston-meta.mojang.com") {
         finish(false, "Индекс содержит недопустимый адрес манифеста Java.");
         return;
     }
@@ -219,7 +228,9 @@ void JavaRuntimeInstaller::downloadNext()
     const QString destination = safeRuntimePath(file.path);
     const QUrl url(file.url);
     if (destination.isEmpty() || url.scheme() != "https" ||
-        (url.host() != "piston-data.mojang.com" && url.host() != "launchermeta.mojang.com")) {
+        (url.host() != "piston-data.mojang.com" &&
+         url.host() != "launchermeta.mojang.com" &&
+         url.host() != "piston-meta.mojang.com")) {
         finish(false, "Манифест Java содержит недопустимый путь или адрес загрузки.");
         return;
     }
