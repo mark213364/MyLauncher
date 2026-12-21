@@ -35,7 +35,7 @@ jobs:
         with:
           version: '5.12.12'
           arch: ${{ matrix.qt-arch }}
-          tools: 'tools_mingw,${{ matrix.mingw-tool }}'
+          tools: 'tools_mingw,${{ matrix.mingw-tool }} tools_openssl_x86 tools_openssl_x64'
           add-tools-to-path: true
           cache: true
 
@@ -52,12 +52,77 @@ jobs:
           New-Item -ItemType Directory -Force build/qt-deploy | Out-Null
           windeployqt --release --no-translations --dir build/qt-deploy build/MyLauncher.exe
 
-      - name: Подготовка файлов приложения
+      - name: Подготовка файлов приложения и TLS
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force dist | Out-Null
           Copy-Item build/MyLauncher.exe dist/
           Copy-Item build/qt-deploy/* dist/ -Recurse -Force
+
+          $opensslArch = if ("${{ matrix.id }}" -eq "x86") { "Win_x86" } else { "Win_x64" }
+          $opensslBin = Join-Path $env:GITHUB_WORKSPACE "Tools/OpenSSL/$opensslArch/bin"
+          if (!(Test-Path $opensslBin)) {
+            $opensslBin = Join-Path $env:GITHUB_WORKSPACE "Tools/OpenSSL/$opensslArch"
+          }
+          if (!(Test-Path $opensslBin)) {
+            throw "Не найдена папка OpenSSL для архитектуры ${{ matrix.id }}: $opensslBin"
+          }
+
+          $sslDlls = Get-ChildItem -Path $opensslBin -File | Where-Object {
+            $_.Name -match '^(libcrypto|libssl)-1_1(-x64)?\.dll
+      - name: Передача файлов для общего установщика
+        uses: actions/upload-artifact@v4
+        with:
+          name: payload-windows-${{ matrix.id }}
+          path: dist/**
+          if-no-files-found: error
+
+  installer:
+    name: Создание единого установщика
+    needs: build
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Скачать 32-битную сборку
+        uses: actions/download-artifact@v4
+        with:
+          name: payload-windows-x86
+          path: payload/x86
+
+      - name: Скачать 64-битную сборку
+        uses: actions/download-artifact@v4
+        with:
+          name: payload-windows-x64
+          path: payload/x64
+
+      - name: Установить NSIS
+        shell: pwsh
+        run: |
+          choco install nsis --no-progress -y
+          & "$env:ProgramFiles(x86)\NSIS\makensis.exe" /VERSION
+
+      - name: Создать установщик MyLauncher
+        shell: pwsh
+        run: |
+          & "${env:ProgramFiles(x86)}\NSIS\makensis.exe" installer/MyLauncher.nsi
+          if (!(Test-Path "MyLauncher-Setup.exe")) { throw "Установщик не был создан" }
+
+      - name: Опубликовать единый установщик
+        uses: actions/upload-artifact@v4
+        with:
+          name: MyLauncher-Setup
+          path: MyLauncher-Setup.exe
+          if-no-files-found: error
+
+          }
+          $crypto = $sslDlls | Where-Object { $_.Name -like "libcrypto-1_1*" } | Select-Object -First 1
+          $ssl = $sslDlls | Where-Object { $_.Name -like "libssl-1_1*" } | Select-Object -First 1
+          if (!$crypto -or !$ssl) {
+            throw "В $opensslBin не найдены DLL OpenSSL 1.1 (libcrypto/libssl)"
+          }
+          Copy-Item $crypto.FullName dist/
+          Copy-Item $ssl.FullName dist/
 
       - name: Передача файлов для общего установщика
         uses: actions/upload-artifact@v4
