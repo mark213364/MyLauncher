@@ -758,8 +758,26 @@ MainWindow::MainWindow(QWidget *parent)
         statusLabel->setText(success ? "Каталог Minecraft обновлён" : "Не удалось обновить каталог Minecraft");
     });
     connect(versionManager, &MinecraftVersionManager::metadataReady,
-            this, [versionDetailsLabel](const QString &, bool, const QString &message) {
+            this, [this, versionDetailsLabel](const QString &id, bool success, const QString &message) {
         versionDetailsLabel->setText(message);
+        if (playVersionBox->currentData().toString() == id)
+            statusLabel->setText(success ? "Метаданные " + id + " готовы к установке." : message);
+    });
+    loadMetadataButton->hide();
+    connect(playVersionBox, static_cast<void (QComboBox::*)(int)>(&QComboBox::currentIndexChanged),
+            this, [this, versionManager, playInfoLabel](int) {
+        const QString id = playVersionBox->currentData().toString();
+        if (id.isEmpty()) return;
+        playInfoLabel->setText("Подготавливаю данные версии " + id + "…");
+        versionManager->fetchVersionMetadata(id);
+    });
+    connect(minecraftVersionsBox, static_cast<void (QComboBox::*)(int)>(&QComboBox::currentIndexChanged),
+            this, [versionManager, versionDetailsLabel](int) {
+        const QString id = minecraftVersionsBox->currentData().toString();
+        if (!id.isEmpty()) {
+            versionDetailsLabel->setText("Автоматически проверяю метаданные " + id + "…");
+            versionManager->fetchVersionMetadata(id);
+        }
     });
     connect(refreshVersionsButton, &QPushButton::clicked,
             versionManager, &MinecraftVersionManager::refresh);
