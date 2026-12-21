@@ -82,7 +82,8 @@ void JavaRuntimeInstaller::installForMinecraft(const QString &minecraftVersion,
 void JavaRuntimeInstaller::requestRuntimeIndex()
 {
     QNetworkRequest request(QUrl(QString::fromLatin1(runtimeIndexUrl)));
-    request.setAttribute(QNetworkRequest::FollowRedirectsAttribute, true);
+    request.setAttribute(QNetworkRequest::RedirectPolicyAttribute,
+                         QNetworkRequest::NoLessSafeRedirectPolicy);
     QNetworkReply *reply = network.get(request);
     connect(reply, &QNetworkReply::finished, this, [this, reply]() {
         const QByteArray data = reply->readAll();
@@ -120,7 +121,8 @@ void JavaRuntimeInstaller::requestComponentManifest(const QJsonObject &release)
         return;
     }
     QNetworkRequest request(url);
-    request.setAttribute(QNetworkRequest::FollowRedirectsAttribute, true);
+    request.setAttribute(QNetworkRequest::RedirectPolicyAttribute,
+                         QNetworkRequest::NoLessSafeRedirectPolicy);
     QNetworkReply *reply = network.get(request);
     connect(reply, &QNetworkReply::finished, this, [this, reply, manifest]() {
         const QByteArray data = reply->readAll();
@@ -249,7 +251,8 @@ void JavaRuntimeInstaller::downloadNext()
         }
     }
     QNetworkRequest request(url);
-    request.setAttribute(QNetworkRequest::FollowRedirectsAttribute, true);
+    request.setAttribute(QNetworkRequest::RedirectPolicyAttribute,
+                         QNetworkRequest::NoLessSafeRedirectPolicy);
     QNetworkReply *reply = network.get(request);
     connect(reply, &QNetworkReply::finished, this, [this, reply, file, destination]() {
         const QByteArray data = reply->readAll();
