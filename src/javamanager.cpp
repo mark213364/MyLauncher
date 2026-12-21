@@ -169,10 +169,10 @@ QString JavaManager::compatibilityMessage(const JavaRuntime &runtime,
     int requiredJava = 8;
     if (major == 1 && minor == 17)
         requiredJava = 16;
-    else if (major > 1 || (major == 1 && minor >= 18 && minor <= 20 && patch <= 4))
-        requiredJava = (major > 1 || minor >= 20 && patch >= 5) ? 21 : 17;
-    else if (major == 1 && minor == 20 && patch >= 5)
+    else if (major > 1 || (major == 1 && (minor > 20 || (minor == 20 && patch >= 5))))
         requiredJava = 21;
+    else if (major == 1 && minor >= 18)
+        requiredJava = 17;
 
     const int javaMajor = runtime.majorVersion.toInt();
     QStringList issues;
