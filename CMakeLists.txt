@@ -8,6 +8,7 @@ set(CMAKE_AUTOUIC ON)
 set(CMAKE_AUTORCC ON)
 
 set(MYLAUNCHER_SOURCES
+    resources.qrc
     src/main.cpp
     src/mainwindow.cpp
     src/mainwindow.h
