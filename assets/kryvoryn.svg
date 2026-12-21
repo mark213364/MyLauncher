@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+<defs>
+ <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#07152d"/><stop offset="1" stop-color="#170b36"/></linearGradient>
+ <linearGradient id="edge" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#45f1ff"/><stop offset=".52" stop-color="#398dff"/><stop offset="1" stop-color="#b35cff"/></linearGradient>
+ <linearGradient id="cube" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#9bffff"/><stop offset=".5" stop-color="#399bff"/><stop offset="1" stop-color="#a44dff"/></linearGradient>
+</defs>
+<rect x="8" y="8" width="240" height="240" rx="54" fill="url(#bg)"/>
+<path d="M128 30 207 75v91l-79 47-79-47V75z" fill="none" stroke="url(#edge)" stroke-width="15" stroke-linejoin="round"/>
+<path d="m128 85 48 28v56l-48 28-48-28v-56z" fill="url(#cube)" stroke="#bafcff" stroke-opacity=".7" stroke-width="2"/>
+<path d="m128 85 0 56 48 28v-56z" fill="#6c5dff" opacity=".55"/>
+<path d="m128 141-48-28v56l48 28z" fill="#18cfff" opacity=".5"/>
+<path d="M44 210 128 228l84-18" fill="none" stroke="url(#edge)" stroke-width="8" stroke-linecap="round" opacity=".8"/>
+</svg>
