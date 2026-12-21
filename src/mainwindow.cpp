@@ -1,6 +1,7 @@
 #include "mainwindow.h"
 #include "systeminfo.h"
 #include "javamanager.h"
+#include "minecraftversionmanager.h"
 
 #include <QDesktopServices>
 #include <QDialog>
@@ -66,7 +67,7 @@ MainWindow::MainWindow(QWidget *parent)
     QListWidget *nav = new QListWidget(sidebar);
     nav->addItems(QStringList()
         << "Главная" << "Мои сборки" << "Моды и ресурсы"
-        << "Аккаунты" << "Серверы" << "Настройки");
+        << "Аккаунты" << "Серверы" << "Версии Minecraft" << "Настройки");
     nav->setCurrentRow(0);
     nav->setFrameShape(QFrame::NoFrame);
     nav->setStyleSheet(
@@ -87,6 +88,92 @@ MainWindow::MainWindow(QWidget *parent)
         "Здесь появится поддерживаемая авторизация игровых аккаунтов."));
     pages->addWidget(makePage("Серверы",
         "Здесь появится необязательный каталог серверов."));
+
+    QWidget *versionsPage = new QWidget;
+    QVBoxLayout *versionsLayout = new QVBoxLayout(versionsPage);
+    versionsLayout->setContentsMargins(28, 28, 28, 28);
+    versionsLayout->setSpacing(12);
+    QLabel *versionsTitle = new QLabel("Версии Minecraft", versionsPage);
+    versionsTitle->setStyleSheet("font-size: 30px; font-weight: 700; color: white;");
+    versionsLayout->addWidget(versionsTitle);
+    QLabel *versionsDescription = new QLabel(
+        "Официальный каталог Minecraft: Java Edition. Список кешируется для работы без интернета.",
+        versionsPage);
+    versionsDescription->setWordWrap(true);
+    versionsDescription->setStyleSheet("color: rgba(255,255,255,210);");
+    versionsLayout->addWidget(versionsDescription);
+    QLabel *latestReleaseLabel = new QLabel("Последний релиз: загрузка…", versionsPage);
+    latestReleaseLabel->setStyleSheet("font-size: 16px; font-weight: 600; color: white;");
+    versionsLayout->addWidget(latestReleaseLabel);
+    QComboBox *minecraftVersionsBox = new QComboBox(versionsPage);
+    minecraftVersionsBox->setMinimumWidth(360);
+    versionsLayout->addWidget(minecraftVersionsBox, 0, Qt::AlignLeft);
+    QHBoxLayout *versionActions = new QHBoxLayout;
+    QPushButton *refreshVersionsButton = new QPushButton("Обновить список", versionsPage);
+    QPushButton *loadMetadataButton = new QPushButton("Получить метаданные версии", versionsPage);
+    versionActions->addWidget(refreshVersionsButton);
+    versionActions->addWidget(loadMetadataButton);
+    versionActions->addStretch();
+    versionsLayout->addLayout(versionActions);
+    QLabel *versionDetailsLabel = new QLabel(
+        "Выберите версию и загрузите её метаданные. Игровые файлы пока не устанавливаются.",
+        versionsPage);
+    versionDetailsLabel->setWordWrap(true);
+    versionDetailsLabel->setStyleSheet("color: rgba(255,255,255,220); padding: 8px 0;");
+    versionsLayout->addWidget(versionDetailsLabel);
+    versionsLayout->addStretch();
+
+    MinecraftVersionManager *versionManager = new MinecraftVersionManager(this);
+    const auto populateMinecraftVersions = [=]() {
+        const QString selectedId = minecraftVersionsBox->currentData().toString();
+        minecraftVersionsBox->clear();
+        const QList<MinecraftVersion> available = versionManager->versions();
+        for (int i = 0; i < available.size(); ++i) {
+            const MinecraftVersion version = available.at(i);
+            QString label = version.id + "  ·  " + version.type;
+            if (version.id == versionManager->latestRelease())
+                label += "  ·  latest";
+            minecraftVersionsBox->addItem(label, version.id);
+        }
+        const int selectedIndex = minecraftVersionsBox->findData(selectedId);
+        if (selectedIndex >= 0)
+            minecraftVersionsBox->setCurrentIndex(selectedIndex);
+        latestReleaseLabel->setText(versionManager->latestRelease().isEmpty()
+            ? "Последний релиз: неизвестен"
+            : "Последний релиз: " + versionManager->latestRelease());
+        if (available.isEmpty())
+            versionDetailsLabel->setText("Каталог пуст. Подключитесь к интернету и обновите список.");
+        else
+            versionDetailsLabel->setText(QString("Доступно версий: %1. Источник: официальный манифест Mojang.")
+                                         .arg(available.size()));
+    };
+    connect(versionManager, &MinecraftVersionManager::updated,
+            this, populateMinecraftVersions);
+    connect(versionManager, &MinecraftVersionManager::refreshFinished,
+            this, [this, versionDetailsLabel](bool success, const QString &message) {
+        versionDetailsLabel->setText(message);
+        statusLabel->setText(success ? "Каталог Minecraft обновлён" : "Не удалось обновить каталог Minecraft");
+    });
+    connect(versionManager, &MinecraftVersionManager::metadataReady,
+            this, [versionDetailsLabel](const QString &, bool, const QString &message) {
+        versionDetailsLabel->setText(message);
+    });
+    connect(refreshVersionsButton, &QPushButton::clicked,
+            versionManager, &MinecraftVersionManager::refresh);
+    connect(loadMetadataButton, &QPushButton::clicked, this, [=]() {
+        const QString versionId = minecraftVersionsBox->currentData().toString();
+        if (versionId.isEmpty()) {
+            QMessageBox::information(this, "MyLauncher", "Сначала загрузите каталог версий.");
+            return;
+        }
+        versionDetailsLabel->setText("Получение метаданных " + versionId + "…");
+        versionManager->fetchVersionMetadata(versionId);
+    });
+    versionManager->loadCache();
+    populateMinecraftVersions();
+    if (versionManager->versions().isEmpty())
+        versionManager->refresh();
+    pages->addWidget(versionsPage);
 
     QWidget *settingsPage = new QWidget;
     QVBoxLayout *settingsLayout = new QVBoxLayout(settingsPage);
@@ -303,7 +390,8 @@ MainWindow::MainWindow(QWidget *parent)
         nav->item(2)->setText(en ? "Mods & resources" : "Моды и ресурсы");
         nav->item(3)->setText(en ? "Accounts" : "Аккаунты");
         nav->item(4)->setText(en ? "Servers" : "Серверы");
-        nav->item(5)->setText(en ? "Settings" : "Настройки");
+        nav->item(5)->setText(en ? "Minecraft versions" : "Версии Minecraft");
+        nav->item(6)->setText(en ? "Settings" : "Настройки");
         settingsTitle->setText(en ? "Settings" : "Настройки");
         settingsDescription->setText(en
             ? "Application basics. Appearance, Java and game profile options are configured here."
