@@ -345,6 +345,7 @@ MainWindow::MainWindow(QWidget *parent)
     modContentType->addItem("Моды", "mod");
     modContentType->addItem("Ресурспаки", "resourcepack");
     modContentType->addItem("Шейдеры", "shader");
+    modContentType->addItem("Датапаки", "datapack");
     modSearchLayout->addWidget(modContentType);
     QLineEdit *modSearchEdit = new QLineEdit(modsPage);
     modSearchEdit->setPlaceholderText("Название проекта…");
@@ -365,17 +366,14 @@ MainWindow::MainWindow(QWidget *parent)
     modResults->setMinimumHeight(150);
     modsLayout->addWidget(modResults, 1);
 
-    connect(modrinthButton, &QPushButton::clicked, this, []() {
-        QDesktopServices::openUrl(QUrl("https://modrinth.com/mods"));
+    connect(modrinthButton, &QPushButton::clicked, this, [modSearchStatus]() {
+        modSearchStatus->setText("Выбран встроенный каталог Modrinth. Поиск и установка работают прямо в лаунчере.");
     });
-    connect(curseForgeButton, &QPushButton::clicked, this, []() {
-        QDesktopServices::openUrl(QUrl("https://www.curseforge.com/minecraft/search?class=mc-mods"));
+    connect(curseForgeButton, &QPushButton::clicked, this, [modSearchStatus]() {
+        modSearchStatus->setText("CurseForge пока не подключён: его официальный API требует отдельного ключа. Браузер не открывается.");
     });
-    connect(minecraftInsideButton, &QPushButton::clicked, this, []() {
-        QDesktopServices::openUrl(QUrl("https://minecraft-inside.ru/mods/"));
-    });
-    connect(modResults, &QListWidget::itemDoubleClicked, this, [](QListWidgetItem *item) {
-        QDesktopServices::openUrl(QUrl(item->data(Qt::UserRole).toString()));
+    connect(minecraftInsideButton, &QPushButton::clicked, this, [modSearchStatus]() {
+        modSearchStatus->setText("Minecraft Inside пока не предоставляет подключённый встроенный API в этой версии лаунчера.");
     });
 
     QNetworkAccessManager *modsNetwork = new QNetworkAccessManager(this);
@@ -457,7 +455,7 @@ MainWindow::MainWindow(QWidget *parent)
             return;
         }
         QString destinationFolder = type == "resourcepack" ? "resourcepacks" :
-            (type == "shader" ? "shaderpacks" : "mods");
+            (type == "shader" ? "shaderpacks" : (type == "datapack" ? "datapacks" : "mods"));
         QStringList loaders;
         if (type == "mod") loaders << "fabric" << "forge" << "neoforge";
         else if (type == "shader") loaders << "iris" << "optifine";
