@@ -34,3 +34,11 @@ qrc_*.cpp
 .idea/
 .DS_Store
 Thumbs.db
+
+# Android and packaging outputs
+/build-android/
+/android-build/
+/android-build-*/
+*.apk
+*.aab
+*.msi
