@@ -7,29 +7,30 @@ on:
     branches: [ main ]
     paths:
       - 'src/**'
+      - 'installer/**'
       - 'CMakeLists.txt'
       - '.github/workflows/build-windows.yml'
 
 jobs:
   build:
+    name: Сборка Windows — ${{ matrix.display-name }}
     runs-on: windows-2022
     strategy:
       fail-fast: false
       matrix:
         include:
-          - id: windows-x86
-            display-name: Windows 32-bit (x86)
+          - id: x86
+            display-name: 32-bit (x86)
             qt-arch: win32_mingw73
             mingw-tool: qt.tools.win32_mingw730
-          - id: windows-x64
-            display-name: Windows 64-bit (x64)
+          - id: x64
+            display-name: 64-bit (x64)
             qt-arch: win64_mingw73
             mingw-tool: qt.tools.win64_mingw730
-    name: ${{ matrix.display-name }}
     steps:
       - uses: actions/checkout@v4
 
-      - name: Install Qt 5.12.12 and MinGW 7.3
+      - name: Установка Qt 5.12.12 и MinGW 7.3
         uses: jurplel/install-qt-action@v4
         with:
           version: '5.12.12'
@@ -38,32 +39,61 @@ jobs:
           add-tools-to-path: true
           cache: true
 
-      - name: Configure
+      - name: Настройка проекта
         shell: pwsh
-        run: |
-          cmake -S . -B build -G "MinGW Makefiles" -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH="$env:QT_ROOT_DIR"
+        run: cmake -S . -B build -G "MinGW Makefiles" -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH="$env:QT_ROOT_DIR"
 
-      - name: Build
+      - name: Сборка лаунчера
         run: cmake --build build --parallel
 
-      - name: Deploy Qt libraries
+      - name: Подготовка файлов приложения
         shell: pwsh
         run: |
-          New-Item -ItemType Directory -Force build/qt-deploy | Out-Null
-          windeployqt --release --no-translations --dir build/qt-deploy build/MyLauncher.exe
+          New-Item -ItemType Directory -Force dist | Out-Null
+          Copy-Item build/MyLauncher.exe dist/
+          Copy-Item build/qt-deploy/* dist/ -Recurse -Force
 
-      - name: Create NSIS installer and portable ZIP
+      - name: Передача файлов для общего установщика
+        uses: actions/upload-artifact@v4
+        with:
+          name: payload-windows-${{ matrix.id }}
+          path: dist/**
+          if-no-files-found: error
+
+  installer:
+    name: Создание единого установщика
+    needs: build
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Скачать 32-битную сборку
+        uses: actions/download-artifact@v4
+        with:
+          name: payload-windows-x86
+          path: payload/x86
+
+      - name: Скачать 64-битную сборку
+        uses: actions/download-artifact@v4
+        with:
+          name: payload-windows-x64
+          path: payload/x64
+
+      - name: Установить NSIS
         shell: pwsh
         run: |
           choco install nsis --no-progress -y
-          $env:PATH += ";$env:ProgramFiles(x86)\NSIS"
-          cpack --config build/CPackConfig.cmake -G NSIS
-          cpack --config build/CPackConfig.cmake -G ZIP
+          "${env:ProgramFiles(x86)}\NSIS\makensis.exe" /VERSION
 
-      - uses: actions/upload-artifact@v4
+      - name: Создать установщик MyLauncher
+        shell: pwsh
+        run: |
+          & "${env:ProgramFiles(x86)}\NSIS\makensis.exe" installer/MyLauncher.nsi
+          if (!(Test-Path "MyLauncher-Setup.exe")) { throw "Установщик не был создан" }
+
+      - name: Опубликовать единый установщик
+        uses: actions/upload-artifact@v4
         with:
-          name: MyLauncher-${{ matrix.id }}
-          path: |
-            MyLauncher-*.exe
-            MyLauncher-*.zip
+          name: MyLauncher-Setup
+          path: MyLauncher-Setup.exe
           if-no-files-found: error
