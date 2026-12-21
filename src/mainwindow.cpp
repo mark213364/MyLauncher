@@ -20,6 +20,10 @@
 #include <QListWidget>
 #include <QListView>
 #include <QMessageBox>
+#include <QInputDialog>
+#include <QApplication>
+#include <QClipboard>
+#include <QRegularExpression>
 #include <QPushButton>
 #include <QSettings>
 #include <QStandardPaths>
@@ -124,17 +128,12 @@ MainWindow::MainWindow(QWidget *parent)
     QLabel *homeSubtitle = new QLabel("Minecraft Java Edition", homePage);
     homeSubtitle->setStyleSheet("font-size: 16px; color: rgba(255,255,255,205);");
     homeLayout->addWidget(homeSubtitle);
-    QLabel *accountCaption = new QLabel("Офлайн-аккаунт", homePage);
-    homeLayout->addWidget(accountCaption);
-    QLineEdit *offlineNameEdit = new QLineEdit(homePage);
-    offlineNameEdit->setPlaceholderText("Игровой ник (3–16 символов)");
-    offlineNameEdit->setText(QSettings("MyLauncher", "MyLauncher").value("accounts/offlineName", "Player").toString());
-    offlineNameEdit->setMaximumWidth(360);
-    homeLayout->addWidget(offlineNameEdit);
     QLabel *versionCaption = new QLabel("Версия Minecraft", homePage);
     homeLayout->addWidget(versionCaption);
     QComboBox *playVersionBox = new QComboBox(homePage);
+    playVersionBox->setObjectName("versionPicker");
     playVersionBox->setMinimumWidth(0);
+    playVersionBox->setMinimumHeight(42);
     playVersionBox->setMaximumWidth(420);
     homeLayout->addWidget(playVersionBox);
     QPushButton *playButton = new QPushButton("ИГРАТЬ", homePage);
@@ -142,16 +141,161 @@ MainWindow::MainWindow(QWidget *parent)
     playButton->setMaximumWidth(240);
     playButton->setStyleSheet("font-size: 18px; font-weight: 700; background: #2876c7; color: white; border-radius: 9px; padding: 10px 24px;");
     homeLayout->addWidget(playButton);
-    QLabel *playInfoLabel = new QLabel("Офлайн-режим запускает уже установленную версию Minecraft. Загрузка игровых файлов будет следующим этапом.", homePage);
+    QLabel *playInfoLabel = new QLabel("Активный профиль выбирается в разделе «Аккаунты». Лаунчер проверит игровые файлы перед запуском.", homePage);
     playInfoLabel->setWordWrap(true);
     playInfoLabel->setStyleSheet("color: rgba(255,255,255,190);");
     homeLayout->addWidget(playInfoLabel);
     homeLayout->addStretch();
     pages->addWidget(homePage); // Играть
-    pages->addWidget(makePage("Аккаунты",
-        "Офлайн-аккаунты доступны на главной странице. Подключение Ely.by добавим через официальный Yggdrasil API и authlib-injector; пароли не будут сохраняться в открытом виде."));
-    pages->addWidget(makePage("Серверы",
-        "Здесь появится необязательный каталог серверов."));
+    QWidget *accountsPage = new QWidget(root);
+    QVBoxLayout *accountsLayout = new QVBoxLayout(accountsPage);
+    accountsLayout->setContentsMargins(28, 24, 28, 24);
+    QLabel *accountsTitle = new QLabel("Аккаунты", accountsPage);
+    accountsTitle->setStyleSheet("font-size: 28px; font-weight: 700; color: white;");
+    accountsLayout->addWidget(accountsTitle);
+    QLabel *accountsHint = new QLabel("Локальные офлайн-профили. Сетевой вход Microsoft/Ely.by добавим отдельным безопасным потоком авторизации.", accountsPage);
+    accountsHint->setWordWrap(true);
+    accountsHint->setStyleSheet("color: rgba(255,255,255,190);");
+    accountsLayout->addWidget(accountsHint);
+    QListWidget *accountList = new QListWidget(accountsPage);
+    accountList->setObjectName("themedList");
+    accountsLayout->addWidget(accountList, 1);
+    QLineEdit *accountNameEdit = new QLineEdit(accountsPage);
+    accountNameEdit->setPlaceholderText("Ник Minecraft (3–16 символов)");
+    accountNameEdit->setMaximumWidth(360);
+    accountsLayout->addWidget(accountNameEdit);
+    QHBoxLayout *accountButtons = new QHBoxLayout;
+    QPushButton *addAccountButton = new QPushButton("Добавить профиль", accountsPage);
+    QPushButton *activateAccountButton = new QPushButton("Сделать активным", accountsPage);
+    QPushButton *removeAccountButton = new QPushButton("Удалить", accountsPage);
+    accountButtons->addWidget(addAccountButton);
+    accountButtons->addWidget(activateAccountButton);
+    accountButtons->addWidget(removeAccountButton);
+    accountButtons->addStretch();
+    accountsLayout->addLayout(accountButtons);
+    const auto refreshAccounts = [=]() {
+        QSettings settings("MyLauncher", "MyLauncher");
+        QStringList names = settings.value("accounts/profiles").toStringList();
+        const QString legacy = settings.value("accounts/offlineName", "Player").toString();
+        if (names.isEmpty()) names << legacy;
+        const QString active = settings.value("accounts/activeName", legacy).toString();
+        accountList->clear();
+        for (int i = 0; i < names.size(); ++i) {
+            QListWidgetItem *item = new QListWidgetItem(
+                names.at(i) + (names.at(i) == active ? "  •  активный" : ""), accountList);
+            item->setData(Qt::UserRole, names.at(i));
+        }
+        settings.setValue("accounts/profiles", names);
+        settings.setValue("accounts/activeName", active);
+    };
+    connect(addAccountButton, &QPushButton::clicked, this, [=]() {
+        const QString name = accountNameEdit->text().trimmed();
+        if (!QRegularExpression("^[A-Za-z0-9_]{3,16}$").match(name).hasMatch()) {
+            QMessageBox::warning(this, "Аккаунты", "Ник должен содержать 3–16 латинских букв, цифр или подчёркиваний.");
+            return;
+        }
+        QSettings settings("MyLauncher", "MyLauncher");
+        QStringList names = settings.value("accounts/profiles").toStringList();
+        if (!names.contains(name)) names << name;
+        settings.setValue("accounts/profiles", names);
+        accountNameEdit->clear();
+        refreshAccounts();
+    });
+    connect(activateAccountButton, &QPushButton::clicked, this, [=]() {
+        QListWidgetItem *item = accountList->currentItem();
+        if (!item) return;
+        const QString name = item->data(Qt::UserRole).toString();
+        QSettings settings("MyLauncher", "MyLauncher");
+        settings.setValue("accounts/activeName", name);
+        settings.setValue("accounts/offlineName", name);
+        refreshAccounts();
+    });
+    connect(removeAccountButton, &QPushButton::clicked, this, [=]() {
+        QListWidgetItem *item = accountList->currentItem();
+        if (!item) return;
+        const QString name = item->data(Qt::UserRole).toString();
+        QSettings settings("MyLauncher", "MyLauncher");
+        QStringList names = settings.value("accounts/profiles").toStringList();
+        names.removeAll(name);
+        if (names.isEmpty()) names << "Player";
+        settings.setValue("accounts/profiles", names);
+        if (settings.value("accounts/activeName").toString() == name) {
+            settings.setValue("accounts/activeName", names.first());
+            settings.setValue("accounts/offlineName", names.first());
+        }
+        refreshAccounts();
+    });
+    refreshAccounts();
+    pages->addWidget(accountsPage);
+
+    QWidget *serversPage = new QWidget(root);
+    QVBoxLayout *serversLayout = new QVBoxLayout(serversPage);
+    serversLayout->setContentsMargins(28, 24, 28, 24);
+    QLabel *serversTitle = new QLabel("Серверы Minecraft", serversPage);
+    serversTitle->setStyleSheet("font-size: 28px; font-weight: 700; color: white;");
+    serversLayout->addWidget(serversTitle);
+    QLabel *serversHint = new QLabel("Сохраняй адреса серверов, копируй их и добавляй собственные записи в каталог.", serversPage);
+    serversHint->setWordWrap(true);
+    serversHint->setStyleSheet("color: rgba(255,255,255,190);");
+    serversLayout->addWidget(serversHint);
+    QListWidget *serverList = new QListWidget(serversPage);
+    serverList->setObjectName("themedList");
+    serversLayout->addWidget(serverList, 1);
+    QHBoxLayout *serverButtons = new QHBoxLayout;
+    QPushButton *addServerButton = new QPushButton("Добавить сервер", serversPage);
+    QPushButton *removeServerButton = new QPushButton("Удалить", serversPage);
+    QPushButton *copyServerButton = new QPushButton("Копировать адрес", serversPage);
+    serverButtons->addWidget(addServerButton);
+    serverButtons->addWidget(removeServerButton);
+    serverButtons->addWidget(copyServerButton);
+    serverButtons->addStretch();
+    serversLayout->addLayout(serverButtons);
+    const auto refreshServers = [=]() {
+        QSettings settings("MyLauncher", "MyLauncher");
+        const QStringList entries = settings.value("servers/entries").toStringList();
+        serverList->clear();
+        for (int i = 0; i < entries.size(); ++i) {
+            const QString name = entries.at(i).section('|', 0, 0);
+            const QString address = entries.at(i).section('|', 1, 1);
+            QListWidgetItem *item = new QListWidgetItem(name + "    " + address, serverList);
+            item->setData(Qt::UserRole, address);
+        }
+    };
+    connect(addServerButton, &QPushButton::clicked, this, [=]() {
+        bool ok = false;
+        const QString name = QInputDialog::getText(this, "Новый сервер", "Название:", QLineEdit::Normal, QString(), &ok).trimmed();
+        if (!ok || name.isEmpty()) return;
+        const QString address = QInputDialog::getText(this, "Новый сервер", "Адрес (например play.example.net:25565):", QLineEdit::Normal, QString(), &ok).trimmed();
+        if (!ok || address.isEmpty()) return;
+        if (!QRegularExpression("^[A-Za-z0-9.-]+(:[0-9]{1,5})?$").match(address).hasMatch()) {
+            QMessageBox::warning(this, "Серверы", "Некорректный адрес сервера.");
+            return;
+        }
+        QSettings settings("MyLauncher", "MyLauncher");
+        QStringList entries = settings.value("servers/entries").toStringList();
+        entries << name + "|" + address;
+        settings.setValue("servers/entries", entries);
+        refreshServers();
+    });
+    connect(removeServerButton, &QPushButton::clicked, this, [=]() {
+        QListWidgetItem *item = serverList->currentItem();
+        if (!item) return;
+        QSettings settings("MyLauncher", "MyLauncher");
+        QStringList entries = settings.value("servers/entries").toStringList();
+        const QString address = item->data(Qt::UserRole).toString();
+        for (int i = entries.size() - 1; i >= 0; --i)
+            if (entries.at(i).section('|', 1, 1) == address) entries.removeAt(i);
+        settings.setValue("servers/entries", entries);
+        refreshServers();
+    });
+    connect(copyServerButton, &QPushButton::clicked, this, [=]() {
+        QListWidgetItem *item = serverList->currentItem();
+        if (!item) return;
+        QApplication::clipboard()->setText(item->data(Qt::UserRole).toString());
+        statusLabel->setText("Адрес сервера скопирован.");
+    });
+    refreshServers();
+    pages->addWidget(serversPage);
     QWidget *modsPage = new QWidget(root);
     QVBoxLayout *modsLayout = new QVBoxLayout(modsPage);
 #ifdef Q_OS_ANDROID
@@ -294,6 +438,8 @@ MainWindow::MainWindow(QWidget *parent)
     latestReleaseLabel->setStyleSheet("font-size: 16px; font-weight: 600; color: white;");
     versionsLayout->addWidget(latestReleaseLabel);
     QComboBox *minecraftVersionsBox = new QComboBox(versionsPage);
+    minecraftVersionsBox->setObjectName("versionPicker");
+    minecraftVersionsBox->setMinimumHeight(42);
     minecraftVersionsBox->setMinimumWidth(0);
     minecraftVersionsBox->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
     versionsLayout->addWidget(minecraftVersionsBox, 0, Qt::AlignLeft);
@@ -379,14 +525,14 @@ MainWindow::MainWindow(QWidget *parent)
     };
     connect(versionManager, &MinecraftVersionManager::updated, this, populatePlayVersions);
     connect(playButton, &QPushButton::clicked, this, [=]() {
-        const QString playerName = offlineNameEdit->text().trimmed();
+        QSettings settings("MyLauncher", "MyLauncher");
+        const QString playerName = settings.value("accounts/activeName",
+            settings.value("accounts/offlineName", "Player")).toString();
         const QString versionId = playVersionBox->currentData().toString();
         if (versionId.isEmpty()) {
             QMessageBox::information(this, "MyLauncher", "Сначала обновите каталог и выберите версию Minecraft.");
             return;
         }
-        QSettings settings("MyLauncher", "MyLauncher");
-        settings.setValue("accounts/offlineName", playerName);
         const QString gameDirectory = settings.value("minecraft/directory",
             QDir(QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation)).filePath(".minecraft")).toString();
         const QString javaPath = settings.value("java/defaultExecutable").toString();
@@ -922,10 +1068,18 @@ MainWindow::MainWindow(QWidget *parent)
             " QPushButton:pressed { background: #1d456c; }"
             " QPushButton:disabled { background: #34475b; color: #aab7c4; }"
             " QWidget#root QWidget { color: white; }"
-            " QComboBox, QLineEdit { background: rgba(8,18,32,220); color: white;"
-            " border: 1px solid rgba(255,255,255,65); border-radius: 7px; padding: 7px 9px; }"
-            " QComboBox QAbstractItemView { background: #101d30; color: white;"
-            " selection-background-color: #315d8a; border: 1px solid #53677f; }"
+            " QComboBox, QLineEdit { background: rgba(8,18,32,240); color: white;"
+            " border: 1px solid rgba(150,190,230,110); border-radius: 8px; padding: 9px 12px;"
+            " font-family: 'Segoe UI', 'Arial'; font-size: 11pt; font-weight: 600; }"
+            " QComboBox:hover { border: 1px solid #58a6ef; }"
+            " QComboBox::drop-down { subcontrol-origin: padding; subcontrol-position: top right; width: 30px; border: 0; }"
+            " QComboBox QAbstractItemView { background: #14283f; color: white;"
+            " selection-background-color: #2876c7; border: 1px solid #426080; outline: 0; padding: 5px;"
+            " font-family: 'Segoe UI', 'Arial'; font-size: 11pt; }"
+            " QComboBox QAbstractItemView::item { min-height: 30px; padding: 6px 10px; }"
+            " QListWidget#themedList { background: rgba(9,20,34,210); color: white; border: 1px solid rgba(255,255,255,45); border-radius: 9px; font-size: 13px; }"
+            " QListWidget#themedList::item { padding: 11px 12px; border-bottom: 1px solid rgba(255,255,255,18); }"
+            " QListWidget#themedList::item:selected { background: #285985; }"
             " QScrollArea, QScrollArea QWidget#qt_scrollarea_viewport { background: transparent; border: 0; }"
             " QScrollBar:vertical { width: 0px; }"
             " QToolTip { color: white; background: #101d30; border: 1px solid #53677f; }");
