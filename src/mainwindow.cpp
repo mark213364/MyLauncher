@@ -1244,11 +1244,9 @@ MainWindow::MainWindow(QWidget *parent)
         QString rootBackground = QString("QWidget#root { background: qlineargradient(%1, stop:0 %2, stop:1 %3); }")
                 .arg(geometry, first.name(), last.name());
         if (!backgroundImage.isEmpty() && QFileInfo(backgroundImage).isFile()) {
-            QString escapedPath = QDir::fromNativeSeparators(backgroundImage);
-            escapedPath.replace("\\\\", "/");
-            escapedPath.replace("\"", "\\\\"");
-            rootBackground = "QWidget#root { border-image: url(\\"" + escapedPath +
-                "\\") 0 0 0 0 stretch stretch; }";
+            const QString imageUrl = QUrl::fromLocalFile(backgroundImage).toString();
+            rootBackground = QString("QWidget#root { border-image: url(%1) 0 0 0 0 stretch stretch; }")
+                .arg(imageUrl);
         }
         root->setStyleSheet(
             rootBackground +
@@ -1281,6 +1279,11 @@ MainWindow::MainWindow(QWidget *parent)
         settings.setValue("appearance/endColor", last.name(QColor::HexRgb));
         settings.setValue("appearance/direction", direction);
     };
+
+    connect(chooseBackgroundButton, &QPushButton::clicked, this,
+            [applyCustomTheme]() { applyCustomTheme(); });
+    connect(resetBackgroundButton, &QPushButton::clicked, this,
+            [applyCustomTheme]() { applyCustomTheme(); });
 
     connect(themeBox, static_cast<void (QComboBox::*)(int)>(&QComboBox::currentIndexChanged),
             this, [themeBox, setPresetColors, applyCustomTheme](int index) {
