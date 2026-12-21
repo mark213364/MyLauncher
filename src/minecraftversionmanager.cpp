@@ -105,7 +105,8 @@ void MinecraftVersionManager::refresh()
 {
     QNetworkRequest request = QNetworkRequest(QUrl(QString::fromLatin1(ManifestUrl)));
     request.setRawHeader("User-Agent", "MyLauncher/0.1 (Minecraft version catalog)");
-    request.setAttribute(QNetworkRequest::FollowRedirectsAttribute, true);
+    request.setAttribute(QNetworkRequest::RedirectPolicyAttribute,
+                         QNetworkRequest::NoLessSafeRedirectPolicy);
 
     QNetworkReply *reply = network->get(request);
     connect(reply, &QNetworkReply::finished, this, [this, reply]() {
@@ -174,7 +175,8 @@ void MinecraftVersionManager::fetchVersionMetadata(const QString &versionId)
 
         QNetworkRequest request(version.metadataUrl);
         request.setRawHeader("User-Agent", "MyLauncher/0.1 (Minecraft version metadata)");
-        request.setAttribute(QNetworkRequest::FollowRedirectsAttribute, true);
+        request.setAttribute(QNetworkRequest::RedirectPolicyAttribute,
+                         QNetworkRequest::NoLessSafeRedirectPolicy);
         QNetworkReply *reply = network->get(request);
         const QString expectedSha1 = version.sha1;
         connect(reply, &QNetworkReply::finished, this, [this, reply, versionId, expectedSha1]() {
