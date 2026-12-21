@@ -30,7 +30,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Установка Qt 5.12.12 и MinGW 7.3
+      - name: Установка Qt 5.12.12, MinGW 7.3 и OpenSSL
         uses: jurplel/install-qt-action@v4
         with:
           version: '5.12.12'
@@ -59,67 +59,19 @@ jobs:
           Copy-Item build/MyLauncher.exe dist/
           Copy-Item build/qt-deploy/* dist/ -Recurse -Force
 
-          $opensslArch = if ("${{ matrix.id }}" -eq "x86") { "Win_x86" } else { "Win_x64" }
-          $opensslBin = Join-Path $env:GITHUB_WORKSPACE "Tools/OpenSSL/$opensslArch/bin"
-          if (!(Test-Path $opensslBin)) {
-            $opensslBin = Join-Path $env:GITHUB_WORKSPACE "Tools/OpenSSL/$opensslArch"
+          $archMarker = if ("${{ matrix.id }}" -eq "x86") { "Win_x86" } else { "Win_x64" }
+          $opensslRoot = Join-Path $env:GITHUB_WORKSPACE "Tools/OpenSSL"
+          if (!(Test-Path $opensslRoot)) {
+            throw "Инструменты OpenSSL не найдены: $opensslRoot"
           }
-          if (!(Test-Path $opensslBin)) {
-            throw "Не найдена папка OpenSSL для архитектуры ${{ matrix.id }}: $opensslBin"
+          $sslDlls = Get-ChildItem -Path $opensslRoot -Recurse -File | Where-Object {
+            $_.FullName -like "*$archMarker*" -and
+            ($_.Name -like "libcrypto-1_1*.dll" -or $_.Name -like "libssl-1_1*.dll")
           }
-
-          $sslDlls = Get-ChildItem -Path $opensslBin -File | Where-Object {
-            $_.Name -match '^(libcrypto|libssl)-1_1(-x64)?\.dll
-      - name: Передача файлов для общего установщика
-        uses: actions/upload-artifact@v4
-        with:
-          name: payload-windows-${{ matrix.id }}
-          path: dist/**
-          if-no-files-found: error
-
-  installer:
-    name: Создание единого установщика
-    needs: build
-    runs-on: windows-2022
-    steps:
-      - uses: actions/checkout@v4
-
-      - name: Скачать 32-битную сборку
-        uses: actions/download-artifact@v4
-        with:
-          name: payload-windows-x86
-          path: payload/x86
-
-      - name: Скачать 64-битную сборку
-        uses: actions/download-artifact@v4
-        with:
-          name: payload-windows-x64
-          path: payload/x64
-
-      - name: Установить NSIS
-        shell: pwsh
-        run: |
-          choco install nsis --no-progress -y
-          & "$env:ProgramFiles(x86)\NSIS\makensis.exe" /VERSION
-
-      - name: Создать установщик MyLauncher
-        shell: pwsh
-        run: |
-          & "${env:ProgramFiles(x86)}\NSIS\makensis.exe" installer/MyLauncher.nsi
-          if (!(Test-Path "MyLauncher-Setup.exe")) { throw "Установщик не был создан" }
-
-      - name: Опубликовать единый установщик
-        uses: actions/upload-artifact@v4
-        with:
-          name: MyLauncher-Setup
-          path: MyLauncher-Setup.exe
-          if-no-files-found: error
-
-          }
-          $crypto = $sslDlls | Where-Object { $_.Name -like "libcrypto-1_1*" } | Select-Object -First 1
-          $ssl = $sslDlls | Where-Object { $_.Name -like "libssl-1_1*" } | Select-Object -First 1
+          $crypto = $sslDlls | Where-Object { $_.Name -like "libcrypto-1_1*.dll" } | Select-Object -First 1
+          $ssl = $sslDlls | Where-Object { $_.Name -like "libssl-1_1*.dll" } | Select-Object -First 1
           if (!$crypto -or !$ssl) {
-            throw "В $opensslBin не найдены DLL OpenSSL 1.1 (libcrypto/libssl)"
+            throw "Не найдены DLL OpenSSL 1.1 для архитектуры ${{ matrix.id }} в $opensslRoot"
           }
           Copy-Item $crypto.FullName dist/
           Copy-Item $ssl.FullName dist/
@@ -159,7 +111,7 @@ jobs:
       - name: Создать установщик MyLauncher
         shell: pwsh
         run: |
-          & "${env:ProgramFiles(x86)}\NSIS\makensis.exe" installer/MyLauncher.nsi
+          & "$env:ProgramFiles(x86)\NSIS\makensis.exe" installer/MyLauncher.nsi
           if (!(Test-Path "MyLauncher-Setup.exe")) { throw "Установщик не был создан" }
 
       - name: Опубликовать единый установщик
