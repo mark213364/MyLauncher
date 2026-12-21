@@ -1,4 +1,5 @@
-name: Build Windows
+name: MyLauncher — сборка Windows (x86 и x64)
+run-name: Сборка Windows — ${{ github.ref_name }}
 
 on:
   workflow_dispatch:
@@ -16,13 +17,15 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - name: windows-x86
+          - id: windows-x86
+            display-name: Windows 32-bit (x86)
             qt-arch: win32_mingw73
             mingw-tool: qt.tools.win32_mingw730
-          - name: windows-x64
+          - id: windows-x64
+            display-name: Windows 64-bit (x64)
             qt-arch: win64_mingw73
             mingw-tool: qt.tools.win64_mingw730
-    name: ${{ matrix.name }}
+    name: ${{ matrix.display-name }}
     steps:
       - uses: actions/checkout@v4
 
@@ -59,7 +62,7 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: MyLauncher-${{ matrix.name }}
+          name: MyLauncher-${{ matrix.id }}
           path: |
             MyLauncher-*.exe
             MyLauncher-*.zip
