@@ -169,8 +169,9 @@ MainWindow::MainWindow(QWidget *parent)
     });
 
     connect(minecraftPathEdit, &QLineEdit::editingFinished, this, [minecraftPathEdit]() {
-        const QString path = QDir::cleanPath(minecraftPathEdit->text().trimmed());
-        if (!path.isEmpty()) {
+        const QString rawPath = minecraftPathEdit->text().trimmed();
+        if (!rawPath.isEmpty()) {
+            const QString path = QDir::cleanPath(rawPath);
             minecraftPathEdit->setText(path);
             QSettings settings("MyLauncher", "MyLauncher");
             settings.setValue("minecraft/directory", path);
@@ -301,8 +302,9 @@ MainWindow::MainWindow(QWidget *parent)
         connect(setupButtons, &QDialogButtonBox::accepted, &setupDialog, &QDialog::accept);
         connect(setupButtons, &QDialogButtonBox::rejected, &setupDialog, &QDialog::reject);
         if (setupDialog.exec() == QDialog::Accepted) {
-            const QString selectedPath = QDir::cleanPath(setupPath->text().trimmed());
-            if (!selectedPath.isEmpty()) {
+            const QString rawSelectedPath = setupPath->text().trimmed();
+            if (!rawSelectedPath.isEmpty()) {
+                const QString selectedPath = QDir::cleanPath(rawSelectedPath);
                 firstRunSettings.setValue("minecraft/directory", selectedPath);
                 minecraftPathEdit->setText(selectedPath);
             }
