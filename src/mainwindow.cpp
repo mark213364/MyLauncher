@@ -2,6 +2,7 @@
 #include "systeminfo.h"
 #include "javamanager.h"
 #include "minecraftversionmanager.h"
+#include "javaruntimeinstaller.h"
 
 #include <QDesktopServices>
 #include <QDialog>
@@ -279,6 +280,64 @@ MainWindow::MainWindow(QWidget *parent)
     javaButtons->addWidget(browseJavaButton);
     javaButtons->addStretch();
     settingsLayout->addLayout(javaButtons);
+
+    QPushButton *installManagedJavaButton =
+        new QPushButton("Скачать Java автоматически для версии Minecraft", settingsPage);
+    settingsLayout->addWidget(installManagedJavaButton, 0, Qt::AlignLeft);
+    QLabel *managedJavaProgressLabel = new QLabel(
+        "Java Runtime можно хранить отдельно внутри папки Minecraft; системная Java не изменяется.",
+        settingsPage);
+    managedJavaProgressLabel->setWordWrap(true);
+    managedJavaProgressLabel->setStyleSheet("color: rgba(255,255,255,190);");
+    settingsLayout->addWidget(managedJavaProgressLabel);
+    JavaRuntimeInstaller *runtimeInstaller = new JavaRuntimeInstaller(this);
+    connect(installManagedJavaButton, &QPushButton::clicked, this, [=]() {
+        const QString version = minecraftVersionEdit->text().trimmed();
+        if (version.isEmpty()) {
+            QMessageBox::information(this, "MyLauncher", "Укажите версию Minecraft.");
+            return;
+        }
+        QSettings settings("MyLauncher", "MyLauncher");
+        const QString gameDirectory = settings.value(
+            "minecraft/directory", minecraftPathEdit->text()).toString();
+        if (gameDirectory.trimmed().isEmpty()) {
+            QMessageBox::warning(this, "MyLauncher", "Сначала укажите папку Minecraft.");
+            return;
+        }
+        installManagedJavaButton->setEnabled(false);
+        managedJavaProgressLabel->setText("Подготовка загрузки Java Runtime…");
+        runtimeInstaller->installForMinecraft(version, gameDirectory);
+    });
+    connect(runtimeInstaller, &JavaRuntimeInstaller::progressChanged, this,
+            [managedJavaProgressLabel](const QString &message, int completed, int total) {
+        managedJavaProgressLabel->setText(total > 0
+            ? QString("%1 (%2/%3)").arg(message).arg(completed).arg(total)
+            : message);
+    });
+    connect(runtimeInstaller, &JavaRuntimeInstaller::installationFinished, this,
+            [=](bool success, const QString &executable, const QString &message) {
+        installManagedJavaButton->setEnabled(true);
+        managedJavaProgressLabel->setText(message);
+        if (!success) {
+            QMessageBox::warning(this, "MyLauncher — Java Runtime", message);
+            return;
+        }
+        JavaRuntime runtime;
+        if (!JavaManager::inspect(executable, &runtime)) {
+            QMessageBox::warning(this, "MyLauncher",
+                "Runtime скачан, но не удалось проверить java.exe: " + executable);
+            return;
+        }
+        int index = javaBox->findData(runtime.executable);
+        if (index < 0) {
+            javaBox->addItem(runtime.displayName(), runtime.executable);
+            index = javaBox->count() - 1;
+        }
+        javaBox->setCurrentIndex(index);
+        QSettings settings("MyLauncher", "MyLauncher");
+        settings.setValue("java/defaultExecutable", runtime.executable);
+        refreshJavaCompatibility();
+    });
     QHBoxLayout *compatibilityInputLayout = new QHBoxLayout;
     QLabel *minecraftVersionLabel = new QLabel("Проверить для Minecraft:", settingsPage);
     QLineEdit *minecraftVersionEdit = new QLineEdit("1.20.1", settingsPage);
