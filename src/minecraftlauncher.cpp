@@ -154,8 +154,7 @@ bool MinecraftLauncher::launchOffline(const QString &versionId, const QString &p
                   << "-cp" << classPath.join(separator);
     }
 
-    if (!argObject.value("jvm").isArray() || argObject.value("jvm").toArray().isEmpty())
-        arguments << mainClass;
+    arguments << mainClass;
     arguments.append(argumentArray(argObject.value("game"), tokens));
     if (argObject.value("game").isUndefined()) {
         const QString legacy = root.value("minecraftArguments").toString();
