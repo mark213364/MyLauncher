@@ -1,0 +1,66 @@
+name: Build Windows
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main ]
+    paths:
+      - 'src/**'
+      - 'CMakeLists.txt'
+      - '.github/workflows/build-windows.yml'
+
+jobs:
+  build:
+    runs-on: windows-2019
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: windows-x86
+            qt-arch: win32_mingw73
+            mingw-dir: mingw730_32
+          - name: windows-x64
+            qt-arch: win64_mingw73
+            mingw-dir: mingw730_64
+    name: ${{ matrix.name }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Qt 5.12.12 and MinGW 7.3
+        uses: jurplel/install-qt-action@v4
+        with:
+          version: '5.12.12'
+          arch: ${{ matrix.qt-arch }}
+          tools: 'tools_mingw,qt.tools.${{ matrix.mingw-dir }}'
+          cache: true
+
+      - name: Configure
+        shell: pwsh
+        run: |
+          cmake -S . -B build -G "MinGW Makefiles" -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH="$env:QT_ROOT_DIR"
+
+      - name: Build
+        run: cmake --build build --parallel
+
+      - name: Deploy Qt libraries
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force build/qt-deploy | Out-Null
+          windeployqt --release --no-translations --dir build/qt-deploy build/MyLauncher.exe
+          Copy-Item build/MyLauncher.exe build/qt-deploy/MyLauncher.exe -Force
+
+      - name: Create NSIS installer and portable ZIP
+        shell: pwsh
+        run: |
+          choco install nsis --no-progress -y
+          $env:PATH += ";$env:ProgramFiles(x86)\NSIS"
+          cpack --config build/CPackConfig.cmake -G NSIS
+          cpack --config build/CPackConfig.cmake -G ZIP
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MyLauncher-${{ matrix.name }}
+          path: |
+            MyLauncher-*.exe
+            MyLauncher-*.zip
+          if-no-files-found: error
