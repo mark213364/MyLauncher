@@ -247,9 +247,11 @@ MainWindow::MainWindow(QWidget *parent)
     QPushButton *addServerButton = new QPushButton("Добавить сервер", serversPage);
     QPushButton *removeServerButton = new QPushButton("Удалить", serversPage);
     QPushButton *copyServerButton = new QPushButton("Копировать адрес", serversPage);
+    QPushButton *joinServerButton = new QPushButton("Играть на сервере", serversPage);
     serverButtons->addWidget(addServerButton);
     serverButtons->addWidget(removeServerButton);
     serverButtons->addWidget(copyServerButton);
+    serverButtons->addWidget(joinServerButton);
     serverButtons->addStretch();
     serversLayout->addLayout(serverButtons);
     const auto refreshServers = [=]() {
@@ -295,6 +297,14 @@ MainWindow::MainWindow(QWidget *parent)
         if (!item) return;
         QApplication::clipboard()->setText(item->data(Qt::UserRole).toString());
         statusLabel->setText("Адрес сервера скопирован.");
+    });
+    connect(joinServerButton, &QPushButton::clicked, this, [=]() {
+        QListWidgetItem *item = serverList->currentItem();
+        if (!item) return;
+        QSettings settings("MyLauncher", "MyLauncher");
+        settings.setValue("servers/quickJoin", item->data(Qt::UserRole).toString());
+        nav->setCurrentRow(0);
+        statusLabel->setText("Выбран сервер " + item->data(Qt::UserRole).toString() + ". Нажми «Играть».");
     });
     refreshServers();
     pages->addWidget(serversPage);
@@ -647,7 +657,9 @@ MainWindow::MainWindow(QWidget *parent)
             QDir(QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation)).filePath(".minecraft")).toString();
         const QString javaPath = settings.value("java/defaultExecutable").toString();
         QString error;
-        if (!minecraftLauncher->launchOffline(versionId, playerName, gameDirectory, javaPath, &error)) {
+        const QString serverAddress = settings.value("servers/quickJoin").toString();
+        if (!minecraftLauncher->launchOffline(versionId, playerName, gameDirectory,
+                javaPath, &error, serverAddress)) {
             playInfoLabel->setText(error);
             QMessageBox::warning(this, "Не удалось запустить Minecraft", error);
             return;
