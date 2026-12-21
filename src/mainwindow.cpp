@@ -24,6 +24,8 @@
 #include <QApplication>
 #include <QClipboard>
 #include <QRegularExpression>
+#include <QSaveFile>
+#include <QFileInfo>
 #include <QPushButton>
 #include <QSettings>
 #include <QStandardPaths>
@@ -325,12 +327,20 @@ MainWindow::MainWindow(QWidget *parent)
     modsLayout->addLayout(providerLayout);
 
     QHBoxLayout *modSearchLayout = new QHBoxLayout;
+    QComboBox *modContentType = new QComboBox(modsPage);
+    modContentType->addItem("Моды", "mod");
+    modContentType->addItem("Ресурспаки", "resourcepack");
+    modContentType->addItem("Шейдеры", "shader");
+    modSearchLayout->addWidget(modContentType);
     QLineEdit *modSearchEdit = new QLineEdit(modsPage);
-    modSearchEdit->setPlaceholderText("Название мода, сборки или ресурспака…");
-    QPushButton *modSearchButton = new QPushButton("Найти в Modrinth", modsPage);
+    modSearchEdit->setPlaceholderText("Название проекта…");
+    QPushButton *modSearchButton = new QPushButton("Найти", modsPage);
     modSearchLayout->addWidget(modSearchEdit, 1);
     modSearchLayout->addWidget(modSearchButton);
     modsLayout->addLayout(modSearchLayout);
+    QPushButton *installModButton = new QPushButton("Установить выбранный проект", modsPage);
+    installModButton->setEnabled(false);
+    modsLayout->addWidget(installModButton);
     QLabel *modSearchStatus = new QLabel(
         "Modrinth доступен через публичный API. Для CurseForge используется официальный каталог в браузере.",
         modsPage);
@@ -364,7 +374,7 @@ MainWindow::MainWindow(QWidget *parent)
         QUrl url("https://api.modrinth.com/v2/search");
         QUrlQuery params;
         params.addQueryItem("query", query);
-        params.addQueryItem("facets", "[[\"project_type:mod\"]]");
+        params.addQueryItem("facets", "[[\"project_type:" + modContentType->currentData().toString() + "\"]]");
         params.addQueryItem("limit", "30");
         url.setQuery(params);
         QNetworkRequest request(url);
@@ -404,14 +414,114 @@ MainWindow::MainWindow(QWidget *parent)
                 QListWidgetItem *item = new QListWidgetItem(
                     title + "  ·  " + author + "\n" + description, modResults);
                 item->setData(Qt::UserRole, projectUrl);
+                item->setData(Qt::UserRole + 1, projectId);
+                item->setData(Qt::UserRole + 2, hit.value("project_type").toString());
                 item->setToolTip(projectId + "\n" + projectUrl);
             }
-            modSearchStatus->setText(QString("Найдено проектов: %1. Дважды щёлкни по результату, чтобы открыть страницу проекта.")
+            installModButton->setEnabled(false);
+            modSearchStatus->setText(QString("Найдено проектов: %1. Выбери проект и нажми «Установить» или открой двойным щелчком.")
                                      .arg(hits.size()));
         });
     };
     connect(modSearchButton, &QPushButton::clicked, this, searchModrinth);
     connect(modSearchEdit, &QLineEdit::returnPressed, this, searchModrinth);
+    connect(modResults, &QListWidget::currentItemChanged, this,
+            [=](QListWidgetItem *current) {
+        installModButton->setEnabled(current && !current->data(Qt::UserRole + 1).toString().isEmpty());
+    });
+    connect(installModButton, &QPushButton::clicked, this, [=]() {
+        QListWidgetItem *selected = modResults->currentItem();
+        if (!selected) return;
+        const QString projectId = selected->data(Qt::UserRole + 1).toString();
+        const QString type = selected->data(Qt::UserRole + 2).toString();
+        QSettings settings("MyLauncher", "MyLauncher");
+        const QString gameDirectory = settings.value("minecraft/directory",
+            QDir(QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation)).filePath(".minecraft")).toString();
+        const QString gameVersion = playVersionBox->currentData().toString();
+        if (gameVersion.isEmpty()) {
+            modSearchStatus->setText("Сначала выбери версию Minecraft на вкладке «Играть».");
+            return;
+        }
+        QString destinationFolder = type == "resourcepack" ? "resourcepacks" :
+            (type == "shader" ? "shaderpacks" : "mods");
+        QStringList loaders;
+        if (type == "mod") loaders << "fabric" << "forge" << "neoforge";
+        else if (type == "shader") loaders << "iris" << "optifine";
+        QUrl versionsUrl("https://api.modrinth.com/v2/project/" + projectId + "/version");
+        QUrlQuery versionQuery;
+        versionQuery.addQueryItem("game_versions", "[\"" + gameVersion + "\"]");
+        if (!loaders.isEmpty())
+            versionQuery.addQueryItem("loaders", "[\"" + loaders.join("\",\"") + "\"]");
+        versionsUrl.setQuery(versionQuery);
+        modSearchStatus->setText("Проверяю совместимость с Minecraft " + gameVersion + "…");
+        installModButton->setEnabled(false);
+        QNetworkRequest versionRequest(versionsUrl);
+        versionRequest.setRawHeader("User-Agent", "MyLauncher/0.1 (mod installer)");
+        QNetworkReply *versionReply = modsNetwork->get(versionRequest);
+        connect(versionReply, &QNetworkReply::finished, this, [=]() {
+            const QByteArray data = versionReply->readAll();
+            const QString networkError = versionReply->errorString();
+            const bool ok = versionReply->error() == QNetworkReply::NoError;
+            versionReply->deleteLater();
+            if (!ok) {
+                modSearchStatus->setText("Не удалось получить версии проекта: " + networkError);
+                installModButton->setEnabled(true);
+                return;
+            }
+            QJsonParseError parseError;
+            const QJsonDocument doc = QJsonDocument::fromJson(data, &parseError);
+            if (parseError.error != QJsonParseError::NoError || !doc.isArray() || doc.array().isEmpty()) {
+                modSearchStatus->setText("Для выбранной версии Minecraft совместимый файл не найден.");
+                installModButton->setEnabled(true);
+                return;
+            }
+            const QJsonArray versions = doc.array();
+            QJsonObject primaryFile;
+            for (int v = 0; v < versions.size() && primaryFile.isEmpty(); ++v) {
+                const QJsonArray files = versions.at(v).toObject().value("files").toArray();
+                for (int f = 0; f < files.size(); ++f) {
+                    const QJsonObject file = files.at(f).toObject();
+                    if (file.value("primary").toBool()) { primaryFile = file; break; }
+                    if (primaryFile.isEmpty()) primaryFile = file;
+                }
+            }
+            const QString downloadUrl = primaryFile.value("url").toString();
+            const QString filename = QFileInfo(primaryFile.value("filename").toString()).fileName();
+            const QUrl fileUrl(downloadUrl);
+            if (filename.isEmpty() || !fileUrl.isValid() || fileUrl.scheme() != "https" ||
+                (fileUrl.host() != "cdn.modrinth.com" && !fileUrl.host().endsWith(".modrinth.com"))) {
+                modSearchStatus->setText("Сервис вернул недопустимый адрес файла.");
+                installModButton->setEnabled(true);
+                return;
+            }
+            modSearchStatus->setText("Загружаю " + filename + "…");
+            QNetworkRequest fileRequest(fileUrl);
+            fileRequest.setRawHeader("User-Agent", "MyLauncher/0.1 (mod installer)");
+            QNetworkReply *fileReply = modsNetwork->get(fileRequest);
+            connect(fileReply, &QNetworkReply::finished, this, [=]() {
+                const QByteArray bytes = fileReply->readAll();
+                const QString fileError = fileReply->errorString();
+                const bool fileOk = fileReply->error() == QNetworkReply::NoError && !bytes.isEmpty();
+                fileReply->deleteLater();
+                installModButton->setEnabled(true);
+                if (!fileOk) {
+                    modSearchStatus->setText("Ошибка загрузки файла: " + fileError);
+                    return;
+                }
+                const QString targetDir = QDir(gameDirectory).filePath(destinationFolder);
+                if (!QDir().mkpath(targetDir)) {
+                    modSearchStatus->setText("Не удалось создать папку " + targetDir);
+                    return;
+                }
+                QSaveFile output(QDir(targetDir).filePath(filename));
+                if (!output.open(QIODevice::WriteOnly) || output.write(bytes) != bytes.size() || !output.commit()) {
+                    modSearchStatus->setText("Не удалось сохранить " + filename);
+                    return;
+                }
+                modSearchStatus->setText("Установлено: " + filename + " → " + destinationFolder);
+            });
+        });
+    });
     pages->addWidget(modsPage);
     pages->addWidget(makePage("Мои сборки",
         "Здесь появятся независимые профили Minecraft."));
