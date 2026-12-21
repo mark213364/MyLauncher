@@ -690,6 +690,7 @@ MainWindow::MainWindow(QWidget *parent)
             QFileInfo(QDir(versionDir).filePath(id + ".json")).isFile() &&
             QFileInfo(QDir(versionDir).filePath(id + ".jar")).isFile();
         playButton->setText(installed ? "ИГРАТЬ" : "УСТАНОВИТЬ");
+        playButton->setEnabled(installed);
         playInfoLabel->setText(installed
             ? "Версия уже установлена. Нажмите «Играть»."
             : "Версия не установлена. Нажмите «Установить» — лаунчер загрузит игровые файлы.");
@@ -769,14 +770,22 @@ MainWindow::MainWindow(QWidget *parent)
     connect(versionManager, &MinecraftVersionManager::metadataReady,
             this, [this, versionDetailsLabel](const QString &id, bool success, const QString &message) {
         versionDetailsLabel->setText(message);
-        if (playVersionBox->currentData().toString() == id)
+        if (playVersionBox->currentData().toString() == id) {
             statusLabel->setText(success ? "Метаданные " + id + " готовы к установке." : message);
+            playButton->setEnabled(success ||
+                (QFileInfo(QDir(QSettings("MyLauncher", "MyLauncher")
+                    .value("minecraft/directory").toString()).filePath("versions/" + id + "/" + id + ".jar")).isFile()));
+        }
     });
     loadMetadataButton->hide();
     connect(playVersionBox, static_cast<void (QComboBox::*)(int)>(&QComboBox::currentIndexChanged),
             this, [this, versionManager, playInfoLabel](int) {
         const QString id = playVersionBox->currentData().toString();
         if (id.isEmpty()) return;
+        const QString gameDir = QSettings("MyLauncher", "MyLauncher")
+            .value("minecraft/directory", QDir(QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation)).filePath(".minecraft")).toString();
+        const bool installed = QFileInfo(QDir(gameDir).filePath("versions/" + id + "/" + id + ".jar")).isFile();
+        if (!installed) playButton->setEnabled(false);
         playInfoLabel->setText("Подготавливаю данные версии " + id + "…");
         versionManager->fetchVersionMetadata(id);
     });
