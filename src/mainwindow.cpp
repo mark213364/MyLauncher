@@ -1,0 +1,136 @@
+#include "mainwindow.h"
+#include "systeminfo.h"
+
+#include <QDir>
+#include <QFile>
+#include <QFrame>
+#include <QHBoxLayout>
+#include <QLabel>
+#include <QListWidget>
+#include <QMessageBox>
+#include <QPushButton>
+#include <QStackedWidget>
+#include <QVBoxLayout>
+
+MainWindow::MainWindow(QWidget *parent)
+    : QMainWindow(parent), pages(0), statusLabel(0)
+{
+    setWindowTitle("MyLauncher — Alpha 0.1");
+    resize(1000, 650);
+    setMinimumSize(760, 500);
+
+    QWidget *root = new QWidget(this);
+    root->setObjectName("root");
+    QHBoxLayout *layout = new QHBoxLayout(root);
+    layout->setContentsMargins(18, 18, 18, 18);
+    layout->setSpacing(16);
+
+    QFrame *sidebar = new QFrame(root);
+    sidebar->setObjectName("sidebar");
+    sidebar->setFixedWidth(205);
+    QVBoxLayout *side = new QVBoxLayout(sidebar);
+    side->setContentsMargins(14, 18, 14, 14);
+
+    QLabel *brand = new QLabel("MyLauncher", sidebar);
+    brand->setStyleSheet("font-size: 22px; font-weight: 700; color: white;");
+    side->addWidget(brand);
+
+    QLabel *subtitle = new QLabel("Minecraft launcher", sidebar);
+    subtitle->setStyleSheet("color: rgba(255,255,255,170);");
+    side->addWidget(subtitle);
+    side->addSpacing(22);
+
+    QListWidget *nav = new QListWidget(sidebar);
+    nav->addItems(QStringList()
+        << "Главная" << "Мои сборки" << "Моды и ресурсы"
+        << "Аккаунты" << "Серверы" << "Настройки");
+    nav->setCurrentRow(0);
+    nav->setFrameShape(QFrame::NoFrame);
+    nav->setStyleSheet(
+        "QListWidget { background: transparent; color: white; border: 0; font-size: 14px; }"
+        "QListWidget::item { padding: 12px 10px; border-radius: 7px; }"
+        "QListWidget::item:selected { background: rgba(255,255,255,45); }"
+        "QListWidget::item:hover { background: rgba(255,255,255,22); }");
+    side->addWidget(nav, 1);
+
+    pages = new QStackedWidget(root);
+    pages->addWidget(makePage("Добро пожаловать",
+        "Это начальный каркас MyLauncher. Игровые функции будут добавляться поэтапно."));
+    pages->addWidget(makePage("Мои сборки",
+        "Здесь появятся независимые профили Minecraft."));
+    pages->addWidget(makePage("Моды и ресурсы",
+        "Здесь появятся менеджеры модов, ресурс-паков, шейдеров и datapacks."));
+    pages->addWidget(makePage("Аккаунты",
+        "Здесь появится поддерживаемая авторизация игровых аккаунтов."));
+    pages->addWidget(makePage("Серверы",
+        "Здесь появится необязательный каталог серверов."));
+    pages->addWidget(makePage("Настройки",
+        "Настройки оформления, Java, памяти, загрузок и расположения данных."));
+
+    connect(nav, SIGNAL(currentRowChanged(int)),
+            pages, SLOT(setCurrentIndex(int)));
+
+    QWidget *content = new QWidget(root);
+    QVBoxLayout *contentLayout = new QVBoxLayout(content);
+    contentLayout->setContentsMargins(0, 0, 0, 0);
+    contentLayout->addWidget(pages, 1);
+
+    statusLabel = new QLabel(
+        "Alpha 0.1  |  Сбор информации о системе включён", content);
+    statusLabel->setStyleSheet("color: rgba(255,255,255,175); padding: 6px;");
+    contentLayout->addWidget(statusLabel);
+
+    layout->addWidget(sidebar);
+    layout->addWidget(content, 1);
+    setCentralWidget(root);
+
+    setStyleSheet(
+        "QWidget#root {"
+        " background: qlineargradient(x1:0, y1:0, x2:0, y2:1,"
+        " stop:0 #183b68, stop:0.55 #263f60, stop:1 #d9e3ed);"
+        "}"
+        "QFrame#sidebar { background: rgba(8,18,32,175); border-radius: 12px; }"
+        "QLabel { color: white; }"
+        "QPushButton { background: rgba(255,255,255,35); color: white;"
+        " border: 1px solid rgba(255,255,255,55); border-radius: 8px; padding: 10px 16px; }"
+        "QPushButton:hover { background: rgba(255,255,255,55); }");
+
+    const SystemInfo info = collectSystemInfo();
+    const QString reportPath = QDir(appDataDirectory()).filePath("system-info.txt");
+    QFile report(reportPath);
+    if (report.open(QIODevice::WriteOnly | QIODevice::Text)) {
+        report.write(info.report().toUtf8());
+        report.close();
+    }
+    statusLabel->setToolTip("Отчёт системы: " + reportPath);
+}
+
+QWidget *MainWindow::makePage(const QString &title, const QString &description)
+{
+    QWidget *page = new QWidget;
+    QVBoxLayout *v = new QVBoxLayout(page);
+    v->setContentsMargins(28, 28, 28, 28);
+    v->addStretch();
+
+    QLabel *heading = new QLabel(title, page);
+    heading->setStyleSheet("font-size: 30px; font-weight: 700; color: white;");
+    v->addWidget(heading);
+
+    QLabel *body = new QLabel(description, page);
+    body->setWordWrap(true);
+    body->setStyleSheet("font-size: 15px; color: rgba(255,255,255,220);");
+    v->addWidget(body);
+
+    if (title == "Добро пожаловать") {
+        QPushButton *button = new QPushButton("Проверить систему", page);
+        connect(button, &QPushButton::clicked, this, []() {
+            const SystemInfo info = collectSystemInfo();
+            QMessageBox::information(0, "Информация о системе", info.report());
+        });
+        v->addSpacing(18);
+        v->addWidget(button, 0, Qt::AlignLeft);
+    }
+
+    v->addStretch();
+    return page;
+}
