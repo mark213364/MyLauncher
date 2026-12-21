@@ -26,7 +26,7 @@
 #include <QRegularExpression>
 #include <QSaveFile>
 #include <QCryptographicHash>
-#include <QFileInfo>
+#include <QFileInfo>\n#include <QImageReader>
 #include <QPushButton>
 #include <QSettings>
 #include <QStandardPaths>
@@ -58,7 +58,7 @@ static QString saveSystemReport(const SystemInfo &info)
 MainWindow::MainWindow(QWidget *parent)
     : QMainWindow(parent), pages(0), statusLabel(0)
 {
-    setWindowTitle("MyLauncher — Alpha 0.1");
+    setWindowTitle("MineHub");
 #ifdef Q_OS_ANDROID
     resize(390, 760);
     setMinimumSize(320, 480);
@@ -89,7 +89,7 @@ MainWindow::MainWindow(QWidget *parent)
     topbarLayout->setSpacing(7);
 #endif
     QHBoxLayout *brandLayout = new QHBoxLayout;
-    QLabel *brand = new QLabel("MyLauncher", topbar);
+    QLabel *brand = new QLabel("MineHub", topbar);
     brand->setStyleSheet("font-size: 20px; font-weight: 800; color: white;");
     brandLayout->addWidget(brand);
     QLabel *subtitle = new QLabel("Minecraft launcher", topbar);
@@ -125,7 +125,7 @@ MainWindow::MainWindow(QWidget *parent)
     QVBoxLayout *homeLayout = new QVBoxLayout(homePage);
     homeLayout->setContentsMargins(28, 28, 28, 28);
     homeLayout->setSpacing(12);
-    QLabel *homeTitle = new QLabel("MyLauncher", homePage);
+    QLabel *homeTitle = new QLabel("MineHub", homePage);
     homeTitle->setStyleSheet("font-size: 32px; font-weight: 700; color: white;");
     homeLayout->addWidget(homeTitle);
     QLabel *homeSubtitle = new QLabel("Minecraft Java Edition", homePage);
@@ -819,6 +819,24 @@ MainWindow::MainWindow(QWidget *parent)
     gradientDirectionBox->setMaximumWidth(240);
     settingsLayout->addWidget(gradientDirectionBox, 0, Qt::AlignLeft);
 
+    QLabel *backgroundLabel = new QLabel("Фоновое изображение", settingsPage);
+    backgroundLabel->setStyleSheet("font-size: 15px; font-weight: 600; color: white;");
+    settingsLayout->addWidget(backgroundLabel);
+    QLabel *backgroundPathLabel = new QLabel(settingsPage);
+    backgroundPathLabel->setWordWrap(true);
+    backgroundPathLabel->setStyleSheet("color: rgba(255,255,255,180);");
+    QSettings backgroundSettings("MyLauncher", "MyLauncher");
+    const QString savedBackground = backgroundSettings.value("appearance/backgroundImage").toString();
+    backgroundPathLabel->setText(savedBackground.isEmpty() ? "Используется цветовой фон" : savedBackground);
+    QPushButton *chooseBackgroundButton = new QPushButton("Выбрать фото…", settingsPage);
+    QPushButton *resetBackgroundButton = new QPushButton("Убрать фото", settingsPage);
+    QHBoxLayout *backgroundButtons = new QHBoxLayout;
+    backgroundButtons->addWidget(chooseBackgroundButton);
+    backgroundButtons->addWidget(resetBackgroundButton);
+    backgroundButtons->addStretch();
+    settingsLayout->addWidget(backgroundPathLabel);
+    settingsLayout->addLayout(backgroundButtons);
+
     QLabel *minecraftFolderLabel = new QLabel("Папка Minecraft", settingsPage);
     minecraftFolderLabel->setStyleSheet("font-size: 15px; font-weight: 600; color: white;");
     settingsLayout->addWidget(minecraftFolderLabel);
@@ -1032,7 +1050,7 @@ MainWindow::MainWindow(QWidget *parent)
 
     const auto applyLanguage = [=](const QString &language) {
         const bool en = language == "en";
-        setWindowTitle(en ? "MyLauncher — Alpha 0.1" : "MyLauncher — Alpha 0.1");
+        setWindowTitle(en ? "MineHub" : "MineHub");
         nav->item(0)->setText(en ? "Play" : "Играть");
         nav->item(1)->setText(en ? "Accounts" : "Аккаунты");
         nav->item(2)->setText(en ? "Servers" : "Серверы");
@@ -1051,7 +1069,7 @@ MainWindow::MainWindow(QWidget *parent)
         gradientDirectionBox->setItemText(0, en ? "Top to bottom" : "Сверху вниз");
         gradientDirectionBox->setItemText(1, en ? "Left to right" : "Слева направо");
         gradientDirectionBox->setItemText(2, en ? "Diagonal" : "По диагонали");
-        minecraftFolderLabel->setText(en ? "Minecraft directory" : "Папка Minecraft");
+        backgroundLabel->setText(en ? "Launcher background photo" : "Фоновое изображение");\n        chooseBackgroundButton->setText(en ? "Choose photo…" : "Выбрать фото…");\n        resetBackgroundButton->setText(en ? "Remove photo" : "Убрать фото");\n        minecraftFolderLabel->setText(en ? "Minecraft directory" : "Папка Minecraft");
         chooseMinecraftButton->setText(en ? "Choose folder…" : "Выбрать папку…");
         openMinecraftButton->setText(en ? "Open Minecraft folder" : "Открыть папку Minecraft");
         openDataButton->setText(en ? "Open MyLauncher data folder" : "Открыть папку данных MyLauncher");
@@ -1077,6 +1095,30 @@ MainWindow::MainWindow(QWidget *parent)
     connect(languageBox, static_cast<void (QComboBox::*)(int)>(&QComboBox::currentIndexChanged),
             this, [languageBox, applyLanguage](int index) {
         applyLanguage(languageBox->itemData(index).toString());
+    });
+
+    connect(chooseBackgroundButton, &QPushButton::clicked, this, [this, backgroundPathLabel]() {
+        const QString selected = QFileDialog::getOpenFileName(
+            this, "Выберите фото для фона", QString(),
+            "Изображения (*.png *.jpg *.jpeg *.bmp *.webp)");
+        if (selected.isEmpty())
+            return;
+        const QImageReader reader(selected);
+        if (!reader.canRead()) {
+            QMessageBox::warning(this, "MineHub", "Не удалось открыть выбранное изображение.");
+            return;
+        }
+        QSettings settings("MyLauncher", "MyLauncher");
+        settings.setValue("appearance/backgroundImage", QDir::toNativeSeparators(selected));
+        backgroundPathLabel->setText(QDir::toNativeSeparators(selected));
+        statusLabel->setText("Фото фона сохранено.");
+        Q_UNUSED(reader);
+    });
+    connect(resetBackgroundButton, &QPushButton::clicked, this, [backgroundPathLabel]() {
+        QSettings settings("MyLauncher", "MyLauncher");
+        settings.remove("appearance/backgroundImage");
+        backgroundPathLabel->setText("Используется цветовой фон");
+        statusLabel->setText("Фото фона убрано.");
     });
 
     connect(chooseMinecraftButton, &QPushButton::clicked, this, [this, minecraftPathEdit]() {
@@ -1197,9 +1239,19 @@ MainWindow::MainWindow(QWidget *parent)
         else if (direction == "diagonal")
             geometry = "x1:0, y1:0, x2:1, y2:1";
 
+        QSettings appearance("MyLauncher", "MyLauncher");
+        const QString backgroundImage = appearance.value("appearance/backgroundImage").toString();
+        QString rootBackground = QString("QWidget#root { background: qlineargradient(%1, stop:0 %2, stop:1 %3); }")
+                .arg(geometry, first.name(), last.name());
+        if (!backgroundImage.isEmpty() && QFileInfo(backgroundImage).isFile()) {
+            QString escapedPath = QDir::fromNativeSeparators(backgroundImage);
+            escapedPath.replace("\\\\", "/");
+            escapedPath.replace("\"", "\\\\"");
+            rootBackground = "QWidget#root { border-image: url(\\"" + escapedPath +
+                "\\") 0 0 0 0 stretch stretch; }";
+        }
         root->setStyleSheet(
-            QString("QWidget#root { background: qlineargradient(%1, stop:0 %2, stop:1 %3); }")
-                .arg(geometry, first.name(), last.name()) +
+            rootBackground +
             " QFrame#sidebar { background: rgba(8,18,32,205); border-radius: 12px; }"
             " QLabel { color: white; }"
             " QPushButton { background: #285985; color: white;"
