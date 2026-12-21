@@ -120,7 +120,8 @@ MainWindow::MainWindow(QWidget *parent)
 #else
     versionsLayout->setContentsMargins(28, 28, 28, 28);
 #endif
-    versionsLayout->setSpacing(12);
+    versionsLayout->setSpacing(7);
+    versionsPage->setStyleSheet("background: transparent;");
     QLabel *versionsTitle = new QLabel("Версии Minecraft", versionsPage);
     versionsTitle->setStyleSheet("font-size: 30px; font-weight: 700; color: white;");
     versionsLayout->addWidget(versionsTitle);
@@ -134,11 +135,8 @@ MainWindow::MainWindow(QWidget *parent)
     latestReleaseLabel->setStyleSheet("font-size: 16px; font-weight: 600; color: white;");
     versionsLayout->addWidget(latestReleaseLabel);
     QComboBox *minecraftVersionsBox = new QComboBox(versionsPage);
-#ifdef Q_OS_ANDROID
-    minecraftVersionsBox->setMinimumWidth(220);
-#else
-    minecraftVersionsBox->setMinimumWidth(360);
-#endif
+    minecraftVersionsBox->setMinimumWidth(0);
+    minecraftVersionsBox->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
     versionsLayout->addWidget(minecraftVersionsBox, 0, Qt::AlignLeft);
     QHBoxLayout *versionActions = new QHBoxLayout;
     QPushButton *refreshVersionsButton = new QPushButton("Обновить список", versionsPage);
@@ -208,6 +206,8 @@ MainWindow::MainWindow(QWidget *parent)
     QScrollArea *versionsScroll = new QScrollArea(root);
     versionsScroll->setWidgetResizable(true);
     versionsScroll->setFrameShape(QFrame::NoFrame);
+    versionsScroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    versionsScroll->setStyleSheet("QScrollArea { background: transparent; border: 0; } QScrollArea QWidget#qt_scrollarea_viewport { background: transparent; } QScrollBar:vertical { width: 0px; }");
     versionsScroll->setWidget(versionsPage);
     pages->addWidget(versionsScroll);
 
@@ -218,7 +218,8 @@ MainWindow::MainWindow(QWidget *parent)
 #else
     settingsLayout->setContentsMargins(28, 28, 28, 28);
 #endif
-    settingsLayout->setSpacing(12);
+    settingsLayout->setSpacing(6);
+    settingsPage->setStyleSheet("background: transparent;");
 
     QLabel *settingsTitle = new QLabel("Настройки", settingsPage);
     settingsTitle->setStyleSheet("font-size: 30px; font-weight: 700; color: white;");
@@ -296,11 +297,8 @@ MainWindow::MainWindow(QWidget *parent)
     QSettings initialSettings("MyLauncher", "MyLauncher");
     minecraftPathEdit->setText(initialSettings.value(
         "minecraft/directory", defaultMinecraftPath).toString());
-#ifdef Q_OS_ANDROID
-    minecraftPathEdit->setMinimumWidth(220);
-#else
-    minecraftPathEdit->setMinimumWidth(360);
-#endif
+    minecraftPathEdit->setMinimumWidth(0);
+    minecraftPathEdit->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
     settingsLayout->addWidget(minecraftPathEdit);
 
     QPushButton *chooseMinecraftButton = new QPushButton("Выбрать папку…", settingsPage);
@@ -319,11 +317,8 @@ MainWindow::MainWindow(QWidget *parent)
     javaDescription->setStyleSheet("color: rgba(255,255,255,190);");
     settingsLayout->addWidget(javaDescription);
     QComboBox *javaBox = new QComboBox(settingsPage);
-#ifdef Q_OS_ANDROID
-    javaBox->setMinimumWidth(220);
-#else
-    javaBox->setMinimumWidth(420);
-#endif
+    javaBox->setMinimumWidth(0);
+    javaBox->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
     settingsLayout->addWidget(javaBox, 0, Qt::AlignLeft);
     QHBoxLayout *javaButtons = new QHBoxLayout;
     QPushButton *scanJavaButton = new QPushButton("Найти Java", settingsPage);
@@ -492,6 +487,8 @@ MainWindow::MainWindow(QWidget *parent)
     QScrollArea *settingsScroll = new QScrollArea(root);
     settingsScroll->setWidgetResizable(true);
     settingsScroll->setFrameShape(QFrame::NoFrame);
+    settingsScroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    settingsScroll->setStyleSheet("QScrollArea { background: transparent; border: 0; } QScrollArea QWidget#qt_scrollarea_viewport { background: transparent; } QScrollBar:vertical { width: 0px; }");
     settingsScroll->setWidget(settingsPage);
     pages->addWidget(settingsScroll);
 
@@ -672,7 +669,15 @@ MainWindow::MainWindow(QWidget *parent)
             " QLabel { color: white; }"
             " QPushButton { background: rgba(255,255,255,35); color: white;"
             " border: 1px solid rgba(255,255,255,55); border-radius: 8px; padding: 10px 16px; }"
-            " QPushButton:hover { background: rgba(255,255,255,55); }");
+            " QPushButton:hover { background: rgba(255,255,255,55); }"
+            " QWidget#root QWidget { color: white; }"
+            " QComboBox, QLineEdit { background: rgba(8,18,32,220); color: white;"
+            " border: 1px solid rgba(255,255,255,65); border-radius: 7px; padding: 7px 9px; }"
+            " QComboBox QAbstractItemView { background: #101d30; color: white;"
+            " selection-background-color: #315d8a; border: 1px solid #53677f; }"
+            " QScrollArea, QScrollArea QWidget#qt_scrollarea_viewport { background: transparent; border: 0; }"
+            " QScrollBar:vertical { width: 0px; }"
+            " QToolTip { color: white; background: #101d30; border: 1px solid #53677f; }");
 
         QSettings settings("MyLauncher", "MyLauncher");
         settings.setValue("appearance/startColor", first.name(QColor::HexRgb));
