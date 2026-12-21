@@ -14,6 +14,7 @@
 #include <QRegularExpression>
 #include <QSaveFile>
 #include <QUrl>
+#include <QSslSocket>
 
 static const char *ManifestUrl =
     "https://piston-meta.mojang.com/mc/game/version_manifest_v2.json";
@@ -103,6 +104,15 @@ void MinecraftVersionManager::loadCache()
 
 void MinecraftVersionManager::refresh()
 {
+    if (!QSslSocket::supportsSsl()) {
+        emit refreshFinished(false,
+            QString("TLS не инициализирован: Qt не загрузил OpenSSL. "
+                    "Сборка Qt: %1; доступная библиотека: %2. "
+                    "Проверьте, что DLL OpenSSL 1.1 совпадают с разрядностью лаунчера и лежат рядом с EXE.")
+                .arg(QSslSocket::sslLibraryBuildVersionString(),
+                     QSslSocket::sslLibraryVersionString()));
+        return;
+    }
     QNetworkRequest request = QNetworkRequest(QUrl(QString::fromLatin1(ManifestUrl)));
     request.setRawHeader("User-Agent", "MyLauncher/0.1 (Minecraft version catalog)");
     request.setAttribute(QNetworkRequest::RedirectPolicyAttribute,
@@ -145,6 +155,14 @@ void MinecraftVersionManager::refresh()
 
 void MinecraftVersionManager::fetchVersionMetadata(const QString &versionId)
 {
+    if (!QSslSocket::supportsSsl()) {
+        emit metadataReady(versionId, false,
+            QString("TLS не инициализирован: Qt не загрузил OpenSSL. "
+                    "Сборка Qt: %1; доступная библиотека: %2.")
+                .arg(QSslSocket::sslLibraryBuildVersionString(),
+                     QSslSocket::sslLibraryVersionString()));
+        return;
+    }
     const QRegularExpression safeId("^[A-Za-z0-9._-]+$");
     if (!safeId.match(versionId).hasMatch()) {
         emit metadataReady(versionId, false, "Некорректный идентификатор версии.");
