@@ -59,7 +59,7 @@ bool JavaManager::inspect(const QString &path, JavaRuntime *runtime)
     QRegularExpression majorPattern("(?:^1\\.)?([0-9]+)");
     QRegularExpressionMatch majorMatch = majorPattern.match(version);
     if (!majorMatch.hasMatch()) {
-        QRegularExpression legacyPattern("\\"1\\.([0-9]+)");
+        QRegularExpression legacyPattern("1\\.([0-9]+)");
         QRegularExpressionMatch legacyMatch = legacyPattern.match(output);
         if (legacyMatch.hasMatch())
             version = "1." + legacyMatch.captured(1);
