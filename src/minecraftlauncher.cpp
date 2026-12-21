@@ -172,7 +172,7 @@ bool MinecraftLauncher::launchOffline(const QString &versionId, const QString &p
     arguments.append(argumentArray(argObject.value("game"), tokens));
     if (argObject.value("game").isUndefined()) {
         const QString legacy = root.value("minecraftArguments").toString();
-        const QStringList parts = legacy.split(QRegularExpression("\\s+"), Qt::SkipEmptyParts);
+        const QStringList parts = legacy.split(QRegularExpression("\\s+"), QString::SkipEmptyParts);
         for (int i = 0; i < parts.size(); ++i)
             arguments << replaceTokens(parts.at(i), tokens);
     }
