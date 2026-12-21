@@ -109,7 +109,11 @@ QList<JavaRuntime> JavaManager::discover()
     QSet<QString> seen;
 
     const QString pathValue = QProcessEnvironment::systemEnvironment().value("PATH");
+#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
     const QStringList pathEntries = pathValue.split(QDir::listSeparator(), Qt::SkipEmptyParts);
+#else
+    const QStringList pathEntries = pathValue.split(QDir::listSeparator(), QString::SkipEmptyParts);
+#endif
     for (int i = 0; i < pathEntries.size(); ++i)
         candidates << QDir(pathEntries.at(i)).filePath("java.exe");
 
