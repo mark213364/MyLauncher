@@ -3,6 +3,8 @@
 #include <QApplication>
 #include <QCoreApplication>
 #include <QIcon>
+#include <QColor>
+#include <QPolygon>
 #include <QPixmap>
 #include <QPainter>
 #include <QPainterPath>
