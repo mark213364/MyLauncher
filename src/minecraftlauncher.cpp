@@ -60,7 +60,8 @@ MinecraftLauncher::MinecraftLauncher(QObject *parent) : QObject(parent)
 
 bool MinecraftLauncher::launchOffline(const QString &versionId, const QString &playerName,
                                       const QString &minecraftDirectory,
-                                      const QString &javaExecutable, QString *errorMessage)
+                                      const QString &javaExecutable, QString *errorMessage,
+                                      const QString &serverAddress)
 {
     const QRegularExpression safeId("^[A-Za-z0-9._-]+$");
     const QRegularExpression safeName("^[A-Za-z0-9_]{3,16}$");
@@ -144,9 +145,19 @@ bool MinecraftLauncher::launchOffline(const QString &versionId, const QString &p
             break;
         }
     }
-    if (needsNatives && QDir(nativesDirectory).entryList(QDir::Files | QDir::NoDotAndDotDot).isEmpty()) {
-        if (errorMessage) *errorMessage = "Для этой версии нужны нативные DLL (LWJGL). Их распаковка ещё не реализована, поэтому запуск пока невозможен. Это следующий шаг установщика.";
-        return false;
+    if (needsNatives && QDir(nativesDirectory).entryList(QStringList() << "*.dll",
+            QDir::Files | QDir::NoDotAndDotDot).isEmpty()) {
+        MinecraftInstaller installer;
+        QString nativeError;
+        if (!installer.installVersion(versionId, minecraftDirectory, javaExecutable, &nativeError)) {
+            if (errorMessage) *errorMessage = "Не удалось подготовить нативные библиотеки: " + nativeError;
+            return false;
+        }
+        if (QDir(nativesDirectory).entryList(QStringList() << "*.dll",
+                QDir::Files | QDir::NoDotAndDotDot).isEmpty()) {
+            if (errorMessage) *errorMessage = "Установщик не извлёк нативные DLL для этой версии.";
+            return false;
+        }
     }
 
     QMap<QString, QString> tokens;
@@ -186,6 +197,18 @@ bool MinecraftLauncher::launchOffline(const QString &versionId, const QString &p
         for (int i = 0; i < parts.size(); ++i)
             arguments << replaceTokens(parts.at(i), tokens);
     }
+    if (!serverAddress.trimmed().isEmpty()) {
+        const QString host = serverAddress.section(':', 0, 0).trimmed();
+        const QString portText = serverAddress.contains(':') ? serverAddress.section(':', 1, 1).trimmed() : QString("25565");
+        bool portOk = false;
+        const int port = portText.toInt(&portOk);
+        if (!QRegularExpression("^[A-Za-z0-9.-]+$").match(host).hasMatch() || !portOk || port < 1 || port > 65535) {
+            if (errorMessage) *errorMessage = "Некорректный адрес сервера для быстрого подключения.";
+            return false;
+        }
+        arguments << "--server" << host << "--port" << QString::number(port);
+    }
+
     QProcess process;
     process.setProgram(javaExecutable);
     process.setArguments(arguments);
