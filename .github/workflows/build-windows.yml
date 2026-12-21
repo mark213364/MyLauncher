@@ -1,5 +1,5 @@
-name: MyLauncher — сборка Windows (x86 и x64)
-run-name: Сборка Windows — ${{ github.ref_name }}
+name: Сборка Windows
+run-name: Сборка Windows
 
 on:
   workflow_dispatch:
