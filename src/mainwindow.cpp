@@ -22,6 +22,7 @@
 #include <QSettings>
 #include <QStandardPaths>
 #include <QStackedWidget>
+#include <QSizePolicy>
 #include <QScrollArea>
 #include <QUrl>
 #include <QVBoxLayout>
