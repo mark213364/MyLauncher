@@ -180,7 +180,7 @@ MainWindow::MainWindow(QWidget *parent)
     accountButtons->addStretch();
     accountsLayout->addLayout(accountButtons);
     const auto refreshAccounts = [=]() {
-        QSettings settings("Kryvoryn", "MyLauncher");
+        QSettings settings("MyLauncher", "MyLauncher");
         QStringList names = settings.value("accounts/profiles").toStringList();
         const QString legacy = settings.value("accounts/offlineName", "Player").toString();
         if (names.isEmpty()) names << legacy;
@@ -200,7 +200,7 @@ MainWindow::MainWindow(QWidget *parent)
             QMessageBox::warning(this, "Аккаунты", "Ник должен содержать 3–16 латинских букв, цифр или подчёркиваний.");
             return;
         }
-        QSettings settings("Kryvoryn", "MyLauncher");
+        QSettings settings("MyLauncher", "MyLauncher");
         QStringList names = settings.value("accounts/profiles").toStringList();
         if (!names.contains(name)) names << name;
         settings.setValue("accounts/profiles", names);
@@ -211,7 +211,7 @@ MainWindow::MainWindow(QWidget *parent)
         QListWidgetItem *item = accountList->currentItem();
         if (!item) return;
         const QString name = item->data(Qt::UserRole).toString();
-        QSettings settings("Kryvoryn", "MyLauncher");
+        QSettings settings("MyLauncher", "MyLauncher");
         settings.setValue("accounts/activeName", name);
         settings.setValue("accounts/offlineName", name);
         refreshAccounts();
@@ -220,7 +220,7 @@ MainWindow::MainWindow(QWidget *parent)
         QListWidgetItem *item = accountList->currentItem();
         if (!item) return;
         const QString name = item->data(Qt::UserRole).toString();
-        QSettings settings("Kryvoryn", "MyLauncher");
+        QSettings settings("MyLauncher", "MyLauncher");
         QStringList names = settings.value("accounts/profiles").toStringList();
         names.removeAll(name);
         if (names.isEmpty()) names << "Player";
@@ -259,7 +259,7 @@ MainWindow::MainWindow(QWidget *parent)
     serverButtons->addStretch();
     serversLayout->addLayout(serverButtons);
     const auto refreshServers = [=]() {
-        QSettings settings("Kryvoryn", "MyLauncher");
+        QSettings settings("MyLauncher", "MyLauncher");
         const QStringList entries = settings.value("servers/entries").toStringList();
         serverList->clear();
         for (int i = 0; i < entries.size(); ++i) {
@@ -279,7 +279,7 @@ MainWindow::MainWindow(QWidget *parent)
             QMessageBox::warning(this, "Серверы", "Некорректный адрес сервера.");
             return;
         }
-        QSettings settings("Kryvoryn", "MyLauncher");
+        QSettings settings("MyLauncher", "MyLauncher");
         QStringList entries = settings.value("servers/entries").toStringList();
         entries << name + "|" + address;
         settings.setValue("servers/entries", entries);
@@ -288,7 +288,7 @@ MainWindow::MainWindow(QWidget *parent)
     connect(removeServerButton, &QPushButton::clicked, this, [=]() {
         QListWidgetItem *item = serverList->currentItem();
         if (!item) return;
-        QSettings settings("Kryvoryn", "MyLauncher");
+        QSettings settings("MyLauncher", "MyLauncher");
         QStringList entries = settings.value("servers/entries").toStringList();
         const QString address = item->data(Qt::UserRole).toString();
         for (int i = entries.size() - 1; i >= 0; --i)
@@ -305,7 +305,7 @@ MainWindow::MainWindow(QWidget *parent)
     connect(joinServerButton, &QPushButton::clicked, this, [=]() {
         QListWidgetItem *item = serverList->currentItem();
         if (!item) return;
-        QSettings settings("Kryvoryn", "MyLauncher");
+        QSettings settings("MyLauncher", "MyLauncher");
         settings.setValue("servers/quickJoin", item->data(Qt::UserRole).toString());
         nav->setCurrentRow(0);
         statusLabel->setText("Выбран сервер " + item->data(Qt::UserRole).toString() + ". Нажми «Играть».");
@@ -448,7 +448,7 @@ MainWindow::MainWindow(QWidget *parent)
         if (!selected) return;
         const QString projectId = selected->data(Qt::UserRole + 1).toString();
         const QString type = selected->data(Qt::UserRole + 2).toString();
-        QSettings settings("Kryvoryn", "MyLauncher");
+        QSettings settings("MyLauncher", "MyLauncher");
         const QString gameDirectory = settings.value("minecraft/directory",
             QDir(QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation)).filePath(".minecraft")).toString();
         const QString gameVersion = playVersionBox->currentData().toString();
@@ -619,7 +619,7 @@ MainWindow::MainWindow(QWidget *parent)
             QMessageBox::information(this, "Kryvoryn", "Сначала выбери базовую версию Minecraft.");
             return;
         }
-        QSettings settings("Kryvoryn", "MyLauncher");
+        QSettings settings("MyLauncher", "MyLauncher");
         settings.setValue("versions/loader", loader);
         settings.setValue("versions/loaderGameVersion", baseVersion);
         QString url;
@@ -673,7 +673,7 @@ MainWindow::MainWindow(QWidget *parent)
 
     const auto refreshPlayAction = [=]() {
         const QString id = playVersionBox->currentData().toString();
-        QSettings settings("Kryvoryn", "MyLauncher");
+        QSettings settings("MyLauncher", "MyLauncher");
         const QString gameDir = settings.value("minecraft/directory",
             QDir(QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation)).filePath(".minecraft")).toString();
         const QString versionDir = QDir(gameDir).filePath("versions/" + id);
@@ -688,7 +688,7 @@ MainWindow::MainWindow(QWidget *parent)
     connect(playVersionBox, static_cast<void (QComboBox::*)(int)>(&QComboBox::currentIndexChanged),
             this, [refreshPlayAction](int) { refreshPlayAction(); });
     connect(playButton, &QPushButton::clicked, this, [=]() {
-        QSettings settings("Kryvoryn", "MyLauncher");
+        QSettings settings("MyLauncher", "MyLauncher");
         const QString playerName = settings.value("accounts/activeName",
             settings.value("accounts/offlineName", "Player")).toString();
         const QString versionId = playVersionBox->currentData().toString();
@@ -967,7 +967,7 @@ MainWindow::MainWindow(QWidget *parent)
             QMessageBox::information(this, "Kryvoryn", "Укажите версию Minecraft.");
             return;
         }
-        QSettings settings("Kryvoryn", "MyLauncher");
+        QSettings settings("MyLauncher", "MyLauncher");
         const QString gameDirectory = settings.value(
             "minecraft/directory", minecraftPathEdit->text()).toString();
         if (gameDirectory.trimmed().isEmpty()) {
@@ -1020,12 +1020,12 @@ MainWindow::MainWindow(QWidget *parent)
             index = javaBox->count() - 1;
         }
         javaBox->setCurrentIndex(index);
-        QSettings settings("Kryvoryn", "MyLauncher");
+        QSettings settings("MyLauncher", "MyLauncher");
         settings.setValue("java/defaultExecutable", runtime.executable);
         refreshJavaCompatibility();
     });
     const auto scanJavaRuntimes = [=]() {
-        const QString previouslySelected = QSettings("Kryvoryn", "MyLauncher")
+        const QString previouslySelected = QSettings("MyLauncher", "MyLauncher")
             .value("java/defaultExecutable").toString();
         javaBox->clear();
         const QList<JavaRuntime> runtimes = JavaManager::discover();
@@ -1045,7 +1045,7 @@ MainWindow::MainWindow(QWidget *parent)
     connect(javaBox, static_cast<void (QComboBox::*)(int)>(&QComboBox::currentIndexChanged),
             this, [=](int index) {
         if (index >= 0 && javaBox->itemData(index).isValid()) {
-            QSettings settings("Kryvoryn", "MyLauncher");
+            QSettings settings("MyLauncher", "MyLauncher");
             settings.setValue("java/defaultExecutable", javaBox->itemData(index).toString());
         }
         refreshJavaCompatibility();
@@ -1070,7 +1070,7 @@ MainWindow::MainWindow(QWidget *parent)
             javaBox->addItem(runtime.displayName(), runtime.executable);
             javaBox->setCurrentIndex(javaBox->count() - 1);
         }
-        QSettings settings("Kryvoryn", "MyLauncher");
+        QSettings settings("MyLauncher", "MyLauncher");
         settings.setValue("java/defaultExecutable", runtime.executable);
         refreshJavaCompatibility();
     });
@@ -1145,11 +1145,11 @@ MainWindow::MainWindow(QWidget *parent)
               startupInfo.osVersion + "; архитектура " + startupInfo.osArchitecture +
               "; память: " + startupInfo.memory + "; " +
               (startupInfo.javaPath.isEmpty() ? "Java не найдена в PATH" : "Java обнаружена: " + startupInfo.javaVersion));
-        QSettings settings("Kryvoryn", "MyLauncher");
+        QSettings settings("MyLauncher", "MyLauncher");
         settings.setValue("appearance/language", language);
     };
     int languageIndex = languageBox->findData(
-        QSettings("Kryvoryn", "MyLauncher").value("appearance/language", "ru").toString());
+        QSettings("MyLauncher", "MyLauncher").value("appearance/language", "ru").toString());
     languageBox->setCurrentIndex(languageIndex < 0 ? 0 : languageIndex);
     applyLanguage(languageBox->currentData().toString());
     connect(languageBox, static_cast<void (QComboBox::*)(int)>(&QComboBox::currentIndexChanged),
@@ -1168,14 +1168,14 @@ MainWindow::MainWindow(QWidget *parent)
             QMessageBox::warning(this, "MineHub", "Не удалось открыть выбранное изображение.");
             return;
         }
-        QSettings settings("Kryvoryn", "MyLauncher");
+        QSettings settings("MyLauncher", "MyLauncher");
         settings.setValue("appearance/backgroundImage", QDir::toNativeSeparators(selected));
         backgroundPathLabel->setText(QDir::toNativeSeparators(selected));
         statusLabel->setText("Фото фона сохранено.");
         Q_UNUSED(reader);
     });
     connect(resetBackgroundButton, &QPushButton::clicked, this, [backgroundPathLabel]() {
-        QSettings settings("Kryvoryn", "MyLauncher");
+        QSettings settings("MyLauncher", "MyLauncher");
         settings.remove("appearance/backgroundImage");
         backgroundPathLabel->setText("Используется цветовой фон");
         statusLabel->setText("Фото фона убрано.");
@@ -1186,7 +1186,7 @@ MainWindow::MainWindow(QWidget *parent)
             this, "Выберите папку Minecraft", minecraftPathEdit->text());
         if (!selected.isEmpty()) {
             minecraftPathEdit->setText(QDir::cleanPath(selected));
-            QSettings settings("Kryvoryn", "MyLauncher");
+            QSettings settings("MyLauncher", "MyLauncher");
             settings.setValue("minecraft/directory", QDir::cleanPath(selected));
             statusLabel->setText("Папка Minecraft сохранена");
         }
@@ -1197,7 +1197,7 @@ MainWindow::MainWindow(QWidget *parent)
         if (!rawPath.isEmpty()) {
             const QString path = QDir::cleanPath(rawPath);
             minecraftPathEdit->setText(path);
-            QSettings settings("Kryvoryn", "MyLauncher");
+            QSettings settings("MyLauncher", "MyLauncher");
             settings.setValue("minecraft/directory", path);
         }
     });
@@ -1333,7 +1333,7 @@ MainWindow::MainWindow(QWidget *parent)
             " QScrollBar:vertical { width: 0px; }"
             " QToolTip { color: white; background: #101d30; border: 1px solid #53677f; }");
 
-        QSettings settings("Kryvoryn", "MyLauncher");
+        QSettings settings("MyLauncher", "MyLauncher");
         settings.setValue("appearance/startColor", first.name(QColor::HexRgb));
         settings.setValue("appearance/endColor", last.name(QColor::HexRgb));
         settings.setValue("appearance/direction", direction);
@@ -1346,7 +1346,7 @@ MainWindow::MainWindow(QWidget *parent)
 
     connect(themeBox, static_cast<void (QComboBox::*)(int)>(&QComboBox::currentIndexChanged),
             this, [themeBox, setPresetColors, applyCustomTheme](int index) {
-        QSettings settings("Kryvoryn", "MyLauncher");
+        QSettings settings("MyLauncher", "MyLauncher");
         settings.setValue("appearance/theme", themeBox->itemData(index).toString());
         setPresetColors(index);
         applyCustomTheme();
