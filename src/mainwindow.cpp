@@ -304,6 +304,54 @@ MainWindow::MainWindow(QWidget *parent)
     versionActions->addWidget(loadMetadataButton);
     versionActions->addStretch();
     versionsLayout->addLayout(versionActions);
+
+    QLabel *loaderCaption = new QLabel("Модификация Minecraft", versionsPage);
+    loaderCaption->setStyleSheet("font-weight: 600; color: white;");
+    versionsLayout->addWidget(loaderCaption);
+    QHBoxLayout *loaderLayout = new QHBoxLayout;
+    QComboBox *loaderTypeBox = new QComboBox(versionsPage);
+    loaderTypeBox->addItem("Vanilla", "vanilla");
+    loaderTypeBox->addItem("Forge", "forge");
+    loaderTypeBox->addItem("Fabric", "fabric");
+    loaderTypeBox->addItem("OptiFine", "optifine");
+    loaderTypeBox->setMaximumWidth(180);
+    QPushButton *openLoaderPageButton = new QPushButton("Страница загрузчика", versionsPage);
+    loaderLayout->addWidget(loaderTypeBox);
+    loaderLayout->addWidget(openLoaderPageButton);
+    loaderLayout->addStretch();
+    versionsLayout->addLayout(loaderLayout);
+    QLabel *loaderInfoLabel = new QLabel(
+        "Выбери тип загрузчика и базовую версию Minecraft выше. Установка Forge/Fabric/OptiFine "
+        "пока открывается на официальной странице разработчика; автоматическая установка и запуск профилей загрузчиков — следующий этап.",
+        versionsPage);
+    loaderInfoLabel->setWordWrap(true);
+    loaderInfoLabel->setStyleSheet("color: rgba(255,255,255,175);");
+    versionsLayout->addWidget(loaderInfoLabel);
+    connect(openLoaderPageButton, &QPushButton::clicked, this, [=]() {
+        const QString loader = loaderTypeBox->currentData().toString();
+        const QString baseVersion = minecraftVersionsBox->currentData().toString();
+        if (baseVersion.isEmpty()) {
+            QMessageBox::information(this, "MyLauncher", "Сначала выбери базовую версию Minecraft.");
+            return;
+        }
+        QSettings settings("MyLauncher", "MyLauncher");
+        settings.setValue("versions/loader", loader);
+        settings.setValue("versions/loaderGameVersion", baseVersion);
+        QString url;
+        if (loader == "forge")
+            url = "https://files.minecraftforge.net/net/minecraftforge/forge/";
+        else if (loader == "fabric")
+            url = "https://fabricmc.net/use/installer/";
+        else if (loader == "optifine")
+            url = "https://optifine.net/downloads";
+        else {
+            loaderInfoLabel->setText("Выбрана чистая версия Minecraft " + baseVersion + ".");
+            return;
+        }
+        QDesktopServices::openUrl(QUrl(url));
+        loaderInfoLabel->setText("Выбрано: " + loaderTypeBox->currentText() +
+            " для Minecraft " + baseVersion + ". Открыта официальная страница загрузчика.");
+    });
     QLabel *versionDetailsLabel = new QLabel(
         "Выберите версию и загрузите её метаданные. Игровые файлы пока не устанавливаются.",
         versionsPage);
