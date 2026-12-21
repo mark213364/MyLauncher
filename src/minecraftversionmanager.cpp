@@ -118,6 +118,10 @@ void MinecraftVersionManager::refresh()
             emit refreshFinished(false, "Не удалось обновить каталог: " + errorText);
             return;
         }
+        if (data.size() > 32 * 1024 * 1024) {
+            emit refreshFinished(false, "Манифест превышает допустимый размер 32 МБ.");
+            return;
+        }
         if (!parseManifest(data)) {
             emit refreshFinished(false, "Манифест Mojang повреждён или имеет неизвестный формат.");
             return;
