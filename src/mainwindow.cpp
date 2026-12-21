@@ -104,6 +104,15 @@ MainWindow::MainWindow(QWidget *parent)
     settingsLayout->addWidget(settingsDescription);
     settingsLayout->addSpacing(12);
 
+    QLabel *languageLabel = new QLabel("Язык интерфейса", settingsPage);
+    languageLabel->setStyleSheet("font-size: 15px; font-weight: 600; color: white;");
+    settingsLayout->addWidget(languageLabel);
+    QComboBox *languageBox = new QComboBox(settingsPage);
+    languageBox->addItem("Русский", "ru");
+    languageBox->addItem("English", "en");
+    languageBox->setMaximumWidth(240);
+    settingsLayout->addWidget(languageBox, 0, Qt::AlignLeft);
+
     QLabel *appearanceLabel = new QLabel("Цветовая схема", settingsPage);
     appearanceLabel->setStyleSheet("font-size: 15px; font-weight: 600; color: white;");
     settingsLayout->addWidget(appearanceLabel);
@@ -185,6 +194,54 @@ MainWindow::MainWindow(QWidget *parent)
 
     connect(nav, SIGNAL(currentRowChanged(int)),
             pages, SLOT(setCurrentIndex(int)));
+
+    const auto applyLanguage = [=](const QString &language) {
+        const bool en = language == "en";
+        setWindowTitle(en ? "MyLauncher — Alpha 0.1" : "MyLauncher — Alpha 0.1");
+        nav->item(0)->setText(en ? "Home" : "Главная");
+        nav->item(1)->setText(en ? "Instances" : "Мои сборки");
+        nav->item(2)->setText(en ? "Mods & resources" : "Моды и ресурсы");
+        nav->item(3)->setText(en ? "Accounts" : "Аккаунты");
+        nav->item(4)->setText(en ? "Servers" : "Серверы");
+        nav->item(5)->setText(en ? "Settings" : "Настройки");
+        settingsTitle->setText(en ? "Settings" : "Настройки");
+        settingsDescription->setText(en
+            ? "Application basics. Appearance, Java and game profile options are configured here."
+            : "Базовые инструменты приложения. Здесь настраиваются оформление и основные параметры.");
+        languageLabel->setText(en ? "Interface language" : "Язык интерфейса");
+        appearanceLabel->setText(en ? "Color preset" : "Цветовая схема");
+        gradientColorsLabel->setText(en ? "Custom gradient colors (HEX)" : "Пользовательские цвета (HEX)");
+        gradientDirectionLabel->setText(en ? "Gradient direction" : "Направление градиента");
+        gradientDirectionBox->setItemText(0, en ? "Top to bottom" : "Сверху вниз");
+        gradientDirectionBox->setItemText(1, en ? "Left to right" : "Слева направо");
+        gradientDirectionBox->setItemText(2, en ? "Diagonal" : "По диагонали");
+        minecraftFolderLabel->setText(en ? "Minecraft directory" : "Папка Minecraft");
+        chooseMinecraftButton->setText(en ? "Choose folder…" : "Выбрать папку…");
+        openMinecraftButton->setText(en ? "Open Minecraft folder" : "Открыть папку Minecraft");
+        openDataButton->setText(en ? "Open MyLauncher data folder" : "Открыть папку данных MyLauncher");
+        refreshReportButton->setText(en ? "Refresh system-info.txt" : "Обновить system-info.txt");
+        showReportButton->setText(en ? "Show system information" : "Показать информацию о системе");
+        hexLayout->itemAt(0)->widget()->setVisible(true);
+        systemStatusLabel->setText(en
+            ? "System check: " + startupInfo.operatingSystem + " " + startupInfo.osVersion +
+              "; architecture " + startupInfo.osArchitecture + "; memory: " +
+              startupInfo.memory + "; " +
+              (startupInfo.javaPath.isEmpty() ? "Java not found in PATH" : "Java detected: " + startupInfo.javaVersion)
+            : "Проверка системы: ОС " + startupInfo.operatingSystem + " " +
+              startupInfo.osVersion + "; архитектура " + startupInfo.osArchitecture +
+              "; память: " + startupInfo.memory + "; " +
+              (startupInfo.javaPath.isEmpty() ? "Java не найдена в PATH" : "Java обнаружена: " + startupInfo.javaVersion));
+        QSettings settings("MyLauncher", "MyLauncher");
+        settings.setValue("appearance/language", language);
+    };
+    int languageIndex = languageBox->findData(
+        QSettings("MyLauncher", "MyLauncher").value("appearance/language", "ru").toString());
+    languageBox->setCurrentIndex(languageIndex < 0 ? 0 : languageIndex);
+    applyLanguage(languageBox->currentData().toString());
+    connect(languageBox, static_cast<void (QComboBox::*)(int)>(&QComboBox::currentIndexChanged),
+            this, [languageBox, applyLanguage](int index) {
+        applyLanguage(languageBox->itemData(index).toString());
+    });
 
     connect(chooseMinecraftButton, &QPushButton::clicked, this, [this, minecraftPathEdit]() {
         const QString selected = QFileDialog::getExistingDirectory(
