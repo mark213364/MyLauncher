@@ -342,6 +342,19 @@ MainWindow::MainWindow(QWidget *parent)
     managedJavaProgressLabel->setWordWrap(true);
     managedJavaProgressLabel->setStyleSheet("color: rgba(255,255,255,190);");
     settingsLayout->addWidget(managedJavaProgressLabel);
+    QHBoxLayout *compatibilityInputLayout = new QHBoxLayout;
+    QLabel *minecraftVersionLabel = new QLabel("Проверить для Minecraft:", settingsPage);
+    QLineEdit *minecraftVersionEdit = new QLineEdit("1.20.1", settingsPage);
+    minecraftVersionEdit->setMaximumWidth(110);
+    compatibilityInputLayout->addWidget(minecraftVersionLabel);
+    compatibilityInputLayout->addWidget(minecraftVersionEdit);
+    compatibilityInputLayout->addStretch();
+    settingsLayout->addLayout(compatibilityInputLayout);
+    QLabel *javaCompatibilityLabel = new QLabel(settingsPage);
+    javaCompatibilityLabel->setWordWrap(true);
+    javaCompatibilityLabel->setStyleSheet("color: rgba(255,255,255,220); padding: 4px 0;");
+    settingsLayout->addWidget(javaCompatibilityLabel);
+
     JavaRuntimeInstaller *runtimeInstaller = new JavaRuntimeInstaller(this);
     connect(installManagedJavaButton, &QPushButton::clicked, this, [=]() {
         const QString version = minecraftVersionEdit->text().trimmed();
@@ -366,18 +379,6 @@ MainWindow::MainWindow(QWidget *parent)
             ? QString("%1 (%2/%3)").arg(message).arg(completed).arg(total)
             : message);
     });
-    QHBoxLayout *compatibilityInputLayout = new QHBoxLayout;
-    QLabel *minecraftVersionLabel = new QLabel("Проверить для Minecraft:", settingsPage);
-    QLineEdit *minecraftVersionEdit = new QLineEdit("1.20.1", settingsPage);
-    minecraftVersionEdit->setMaximumWidth(110);
-    compatibilityInputLayout->addWidget(minecraftVersionLabel);
-    compatibilityInputLayout->addWidget(minecraftVersionEdit);
-    compatibilityInputLayout->addStretch();
-    settingsLayout->addLayout(compatibilityInputLayout);
-    QLabel *javaCompatibilityLabel = new QLabel(settingsPage);
-    javaCompatibilityLabel->setWordWrap(true);
-    javaCompatibilityLabel->setStyleSheet("color: rgba(255,255,255,220); padding: 4px 0;");
-    settingsLayout->addWidget(javaCompatibilityLabel);
 
     const auto refreshJavaCompatibility = [=]() {
         const int index = javaBox->currentIndex();
