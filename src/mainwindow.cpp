@@ -171,6 +171,7 @@ MainWindow::MainWindow(QWidget *parent)
     QPushButton *openMinecraftButton = new QPushButton("Открыть папку Minecraft", settingsPage);
     settingsLayout->addWidget(chooseMinecraftButton, 0, Qt::AlignLeft);
     settingsLayout->addWidget(openMinecraftButton, 0, Qt::AlignLeft);
+    const SystemInfo startupInfo = collectSystemInfo();
 
     QLabel *javaTitle = new QLabel("Java Runtime", settingsPage);
     javaTitle->setStyleSheet("font-size: 15px; font-weight: 600; color: white;");
@@ -275,7 +276,6 @@ MainWindow::MainWindow(QWidget *parent)
     systemStatusLabel->setWordWrap(true);
     systemStatusLabel->setStyleSheet("color: rgba(255,255,255,220); padding: 8px 0;");
     settingsLayout->addWidget(systemStatusLabel);
-    const SystemInfo startupInfo = collectSystemInfo();
     const QString javaStatus = startupInfo.javaPath.isEmpty()
         ? "Java не найдена в PATH" : "Java обнаружена: " + startupInfo.javaVersion;
     systemStatusLabel->setText(
