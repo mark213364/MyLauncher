@@ -1,4 +1,5 @@
 #include "minecraftlauncher.h"
+#include "minecraftinstaller.h"
 
 #include <QDir>
 #include <QFile>
@@ -79,6 +80,15 @@ bool MinecraftLauncher::launchOffline(const QString &versionId, const QString &p
     const QString versionDirectory = QDir(minecraftDirectory).filePath("versions/" + versionId);
     const QString jsonPath = QDir(versionDirectory).filePath(versionId + ".json");
     const QString jarPath = QDir(versionDirectory).filePath(versionId + ".jar");
+    if (!QFileInfo(jsonPath).isFile() || !QFileInfo(jarPath).isFile()) {
+        MinecraftInstaller installer;
+        QString installError;
+        if (!installer.installVersion(versionId, minecraftDirectory, javaExecutable, &installError)) {
+            if (errorMessage) *errorMessage = installError;
+            return false;
+        }
+    }
+
     QFile jsonFile(jsonPath);
     if (!jsonFile.open(QIODevice::ReadOnly)) {
         if (errorMessage) *errorMessage = "Нет метаданных версии. Сначала установите Minecraft " + versionId + ".";
