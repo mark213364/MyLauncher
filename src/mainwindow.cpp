@@ -784,7 +784,7 @@ MainWindow::MainWindow(QWidget *parent)
         statusLabel->setText(success ? "Каталог Minecraft обновлён" : "Не удалось обновить каталог Minecraft");
     });
     connect(versionManager, &MinecraftVersionManager::metadataReady,
-            this, [this, versionDetailsLabel](const QString &id, bool success, const QString &message) {
+            this, [this, versionDetailsLabel, playVersionBox, playButton](const QString &id, bool success, const QString &message) {
         versionDetailsLabel->setText(message);
         if (playVersionBox->currentData().toString() == id) {
             statusLabel->setText(success ? "Метаданные " + id + " готовы к установке." : message);
@@ -795,7 +795,7 @@ MainWindow::MainWindow(QWidget *parent)
     });
     loadMetadataButton->hide();
     connect(playVersionBox, static_cast<void (QComboBox::*)(int)>(&QComboBox::currentIndexChanged),
-            this, [this, versionManager, playInfoLabel](int) {
+            this, [this, versionManager, playInfoLabel, playVersionBox, playButton](int) {
         const QString id = playVersionBox->currentData().toString();
         if (id.isEmpty()) return;
         const QString gameDir = QSettings("MyLauncher", "MyLauncher")
@@ -806,7 +806,7 @@ MainWindow::MainWindow(QWidget *parent)
         versionManager->fetchVersionMetadata(id);
     });
     connect(minecraftVersionsBox, static_cast<void (QComboBox::*)(int)>(&QComboBox::currentIndexChanged),
-            this, [versionManager, versionDetailsLabel](int) {
+            this, [versionManager, versionDetailsLabel, minecraftVersionsBox](int) {
         const QString id = minecraftVersionsBox->currentData().toString();
         if (!id.isEmpty()) {
             versionDetailsLabel->setText("Автоматически проверяю метаданные " + id + "…");
@@ -1163,7 +1163,10 @@ MainWindow::MainWindow(QWidget *parent)
         gradientDirectionBox->setItemText(0, en ? "Top to bottom" : "Сверху вниз");
         gradientDirectionBox->setItemText(1, en ? "Left to right" : "Слева направо");
         gradientDirectionBox->setItemText(2, en ? "Diagonal" : "По диагонали");
-        backgroundLabel->setText(en ? "Launcher background photo" : "Фоновое изображение");\n        chooseBackgroundButton->setText(en ? "Choose photo…" : "Выбрать фото…");\n        resetBackgroundButton->setText(en ? "Remove photo" : "Убрать фото");\n        minecraftFolderLabel->setText(en ? "Minecraft directory" : "Папка Minecraft");
+        backgroundLabel->setText(en ? "Launcher background photo" : "Фоновое изображение");
+        chooseBackgroundButton->setText(en ? "Choose photo…" : "Выбрать фото…");
+        resetBackgroundButton->setText(en ? "Remove photo" : "Убрать фото");
+        minecraftFolderLabel->setText(en ? "Minecraft directory" : "Папка Minecraft");
         chooseMinecraftButton->setText(en ? "Choose folder…" : "Выбрать папку…");
         openMinecraftButton->setText(en ? "Open Minecraft folder" : "Открыть папку Minecraft");
         openDataButton->setText(en ? "Open Kryvoryn data folder" : "Открыть папку данных Kryvoryn");
@@ -1208,7 +1211,7 @@ MainWindow::MainWindow(QWidget *parent)
         statusLabel->setText("Фото фона сохранено.");
         Q_UNUSED(reader);
     });
-    connect(resetBackgroundButton, &QPushButton::clicked, this, [backgroundPathLabel]() {
+    connect(resetBackgroundButton, &QPushButton::clicked, this, [this, backgroundPathLabel]() {
         QSettings settings("MyLauncher", "MyLauncher");
         settings.remove("appearance/backgroundImage");
         backgroundPathLabel->setText("Используется цветовой фон");
