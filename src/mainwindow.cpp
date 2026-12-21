@@ -27,6 +27,13 @@
 #include <QSizePolicy>
 #include <QScrollArea>
 #include <QUrl>
+#include <QUrlQuery>
+#include <QNetworkAccessManager>
+#include <QNetworkReply>
+#include <QNetworkRequest>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
 #include <QVBoxLayout>
 
 static QString saveSystemReport(const SystemInfo &info)
@@ -145,8 +152,123 @@ MainWindow::MainWindow(QWidget *parent)
         "Офлайн-аккаунты доступны на главной странице. Подключение Ely.by добавим через официальный Yggdrasil API и authlib-injector; пароли не будут сохраняться в открытом виде."));
     pages->addWidget(makePage("Серверы",
         "Здесь появится необязательный каталог серверов."));
-    pages->addWidget(makePage("Моды и ресурсы",
-        "Каталоги модов, ресурс-паков, шейдеров и datapacks: Modrinth, CurseForge и Minecraft Inside. Поиск и установка будут подключаться отдельно."));
+    QWidget *modsPage = new QWidget(root);
+    QVBoxLayout *modsLayout = new QVBoxLayout(modsPage);
+#ifdef Q_OS_ANDROID
+    modsLayout->setContentsMargins(10, 10, 10, 10);
+#else
+    modsLayout->setContentsMargins(28, 28, 28, 28);
+#endif
+    modsLayout->setSpacing(10);
+    QLabel *modsTitle = new QLabel("Моды и ресурсы", modsPage);
+    modsTitle->setStyleSheet("font-size: 30px; font-weight: 700; color: white;");
+    modsLayout->addWidget(modsTitle);
+    QLabel *modsDescription = new QLabel(
+        "Ищи проекты в Modrinth прямо в лаунчере или открывай каталоги CurseForge и Minecraft Inside. "
+        "Перед установкой проверяй загрузчик и версию Minecraft.", modsPage);
+    modsDescription->setWordWrap(true);
+    modsDescription->setStyleSheet("color: rgba(255,255,255,210);");
+    modsLayout->addWidget(modsDescription);
+
+    QHBoxLayout *providerLayout = new QHBoxLayout;
+    QPushButton *modrinthButton = new QPushButton("Modrinth", modsPage);
+    QPushButton *curseForgeButton = new QPushButton("CurseForge", modsPage);
+    QPushButton *minecraftInsideButton = new QPushButton("Minecraft Inside", modsPage);
+    providerLayout->addWidget(modrinthButton);
+    providerLayout->addWidget(curseForgeButton);
+    providerLayout->addWidget(minecraftInsideButton);
+    providerLayout->addStretch();
+    modsLayout->addLayout(providerLayout);
+
+    QHBoxLayout *modSearchLayout = new QHBoxLayout;
+    QLineEdit *modSearchEdit = new QLineEdit(modsPage);
+    modSearchEdit->setPlaceholderText("Название мода, сборки или ресурспака…");
+    QPushButton *modSearchButton = new QPushButton("Найти в Modrinth", modsPage);
+    modSearchLayout->addWidget(modSearchEdit, 1);
+    modSearchLayout->addWidget(modSearchButton);
+    modsLayout->addLayout(modSearchLayout);
+    QLabel *modSearchStatus = new QLabel(
+        "Modrinth доступен через публичный API. Для CurseForge используется официальный каталог в браузере.",
+        modsPage);
+    modSearchStatus->setWordWrap(true);
+    modSearchStatus->setStyleSheet("color: rgba(255,255,255,175);");
+    modsLayout->addWidget(modSearchStatus);
+    QListWidget *modResults = new QListWidget(modsPage);
+    modResults->setMinimumHeight(150);
+    modsLayout->addWidget(modResults, 1);
+
+    connect(modrinthButton, &QPushButton::clicked, this, []() {
+        QDesktopServices::openUrl(QUrl("https://modrinth.com/mods"));
+    });
+    connect(curseForgeButton, &QPushButton::clicked, this, []() {
+        QDesktopServices::openUrl(QUrl("https://www.curseforge.com/minecraft/search?class=mc-mods"));
+    });
+    connect(minecraftInsideButton, &QPushButton::clicked, this, []() {
+        QDesktopServices::openUrl(QUrl("https://minecraft-inside.ru/mods/"));
+    });
+    connect(modResults, &QListWidget::itemDoubleClicked, this, [](QListWidgetItem *item) {
+        QDesktopServices::openUrl(QUrl(item->data(Qt::UserRole).toString()));
+    });
+
+    QNetworkAccessManager *modsNetwork = new QNetworkAccessManager(this);
+    const auto searchModrinth = [=]() {
+        const QString query = modSearchEdit->text().trimmed();
+        if (query.isEmpty()) {
+            modSearchStatus->setText("Введи название для поиска.");
+            return;
+        }
+        QUrl url("https://api.modrinth.com/v2/search");
+        QUrlQuery params;
+        params.addQueryItem("query", query);
+        params.addQueryItem("facets", "[[\"project_type:mod\"]]");
+        params.addQueryItem("limit", "30");
+        url.setQuery(params);
+        QNetworkRequest request(url);
+        request.setRawHeader("User-Agent", "MyLauncher/0.1 (mod browser)");
+        request.setAttribute(QNetworkRequest::RedirectPolicyAttribute,
+                             QNetworkRequest::NoLessSafeRedirectPolicy);
+        modSearchStatus->setText("Поиск в Modrinth…");
+        modSearchButton->setEnabled(false);
+        QNetworkReply *reply = modsNetwork->get(request);
+        connect(reply, &QNetworkReply::finished, this, [=]() {
+            const QByteArray payload = reply->readAll();
+            const QString error = reply->errorString();
+            const bool ok = reply->error() == QNetworkReply::NoError;
+            reply->deleteLater();
+            modSearchButton->setEnabled(true);
+            modResults->clear();
+            if (!ok) {
+                modSearchStatus->setText("Не удалось выполнить поиск Modrinth: " + error);
+                return;
+            }
+            QJsonParseError parseError;
+            const QJsonDocument document = QJsonDocument::fromJson(payload, &parseError);
+            if (parseError.error != QJsonParseError::NoError || !document.isObject()) {
+                modSearchStatus->setText("Modrinth вернул некорректный ответ.");
+                return;
+            }
+            const QJsonArray hits = document.object().value("hits").toArray();
+            for (int i = 0; i < hits.size(); ++i) {
+                const QJsonObject hit = hits.at(i).toObject();
+                const QString slug = hit.value("slug").toString();
+                const QString projectId = hit.value("project_id").toString();
+                const QString title = hit.value("title").toString();
+                const QString author = hit.value("author").toString();
+                const QString description = hit.value("description").toString();
+                const QString projectUrl = "https://modrinth.com/" +
+                    hit.value("project_type").toString() + "/" + slug;
+                QListWidgetItem *item = new QListWidgetItem(
+                    title + "  ·  " + author + "\n" + description, modResults);
+                item->setData(Qt::UserRole, projectUrl);
+                item->setToolTip(projectId + "\n" + projectUrl);
+            }
+            modSearchStatus->setText(QString("Найдено проектов: %1. Дважды щёлкни по результату, чтобы открыть страницу проекта.")
+                                     .arg(hits.size()));
+        });
+    };
+    connect(modSearchButton, &QPushButton::clicked, this, searchModrinth);
+    connect(modSearchEdit, &QLineEdit::returnPressed, this, searchModrinth);
+    pages->addWidget(modsPage);
     pages->addWidget(makePage("Мои сборки",
         "Здесь появятся независимые профили Minecraft."));
 
