@@ -648,11 +648,20 @@ MainWindow::MainWindow(QWidget *parent)
     MinecraftVersionManager *versionManager = new MinecraftVersionManager(this);
     MinecraftLauncher *minecraftLauncher = new MinecraftLauncher(this);
     MinecraftInstaller *minecraftInstaller = new MinecraftInstaller(this);
+    QProgressBar *operationProgress = new QProgressBar(this);
+    operationProgress->setRange(0, 100);
+    operationProgress->setValue(0);
+    operationProgress->setTextVisible(false);
+    operationProgress->setFixedHeight(6);
+    operationProgress->setStyleSheet("QProgressBar { background: rgba(255,255,255,35); border: 0; border-radius: 3px; } QProgressBar::chunk { background: #45bfff; border-radius: 3px; }");
     connect(minecraftInstaller, &MinecraftInstaller::progressChanged, this,
-            [this](const QString &message, int current, int total) {
-        statusLabel->setText(total > 0
-            ? QString("%1  (%2/%3)").arg(message).arg(current).arg(total)
-            : message);
+            [this, operationProgress](const QString &message, int current, int total) {
+        statusLabel->setText(message);
+        operationProgress->setVisible(total > 0);
+        if (total > 0) {
+            operationProgress->setRange(0, total);
+            operationProgress->setValue(current);
+        }
     });
     const auto populatePlayVersions = [=]() {
         const QString selected = playVersionBox->currentData().toString();
@@ -1246,6 +1255,8 @@ MainWindow::MainWindow(QWidget *parent)
     statusLabel = new QLabel("Kryvoryn  |  Готов к работе", content);
     statusLabel->setStyleSheet("color: rgba(255,255,255,175); padding: 6px;");
     contentLayout->addWidget(statusLabel);
+    operationProgress->setVisible(false);
+    contentLayout->addWidget(operationProgress);
 
     layout->addWidget(topbar);
     layout->addWidget(content, 1);
