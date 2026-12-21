@@ -145,19 +145,9 @@ bool MinecraftLauncher::launchOffline(const QString &versionId, const QString &p
             break;
         }
     }
-    if (needsNatives && QDir(nativesDirectory).entryList(QStringList() << "*.dll",
-            QDir::Files | QDir::NoDotAndDotDot).isEmpty()) {
-        MinecraftInstaller installer;
-        QString nativeError;
-        if (!installer.installVersion(versionId, minecraftDirectory, javaExecutable, &nativeError)) {
-            if (errorMessage) *errorMessage = "Не удалось подготовить нативные библиотеки: " + nativeError;
-            return false;
-        }
-        if (QDir(nativesDirectory).entryList(QStringList() << "*.dll",
-                QDir::Files | QDir::NoDotAndDotDot).isEmpty()) {
-            if (errorMessage) *errorMessage = "Установщик не извлёк нативные DLL для этой версии.";
-            return false;
-        }
+    if (needsNatives && QDir(nativesDirectory).entryList(QDir::Files | QDir::NoDotAndDotDot).isEmpty()) {
+        if (errorMessage) *errorMessage = "Для запуска этой версии нужно распаковать нативные DLL из classifier-архивов LWJGL. Загрузка и безопасная распаковка natives ещё не завершены; пока эта версия не может быть запущена из лаунчера.";
+        return false;
     }
 
     QMap<QString, QString> tokens;
