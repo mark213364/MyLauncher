@@ -235,7 +235,6 @@ MainWindow::MainWindow(QWidget *parent)
         if (runtimes.isEmpty())
             javaBox->addItem("Java не найдена", QVariant());
         refreshJavaCompatibility();
-        statusLabel->setText(QString("Обнаружено Java Runtime: %1").arg(runtimes.size()));
     };
     connect(scanJavaButton, &QPushButton::clicked, this, scanJavaRuntimes);
     connect(javaBox, static_cast<void (QComboBox::*)(int)>(&QComboBox::currentIndexChanged),
