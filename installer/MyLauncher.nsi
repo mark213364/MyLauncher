@@ -36,9 +36,9 @@ ShowUninstDetails nevershow
 Section "MyLauncher" SEC_MAIN
   SetOutPath "$INSTDIR"
   ${If} ${RunningX64}
-    File /r "payload\\x64\\*.*"
+    File /r "payload\x64\*.*"
   ${Else}
-    File /r "payload\\x86\\*.*"
+    File /r "payload\x86\*.*"
   ${EndIf}
 
   CreateDirectory "$SMPROGRAMS\MyLauncher"
