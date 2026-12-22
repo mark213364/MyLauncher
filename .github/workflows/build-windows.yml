@@ -10,6 +10,7 @@ on:
       - 'installer/**'
       - 'CMakeLists.txt'
       - '.github/workflows/build-windows.yml'
+      - '.github/workflows/build-windows.yml'
 
 jobs:
   build:
