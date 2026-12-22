@@ -10,7 +10,6 @@ on:
       - 'installer/**'
       - 'CMakeLists.txt'
       - '.github/workflows/build-windows.yml'
-      - '.github/workflows/build-windows.yml'
 
 jobs:
   build:
@@ -148,3 +147,17 @@ jobs:
           name: MyLauncher-Setup
           path: MyLauncher-Setup.exe
           if-no-files-found: error
+
+      - name: Создать переносимый EXE Kryvoryn
+        shell: pwsh
+        run: |
+          & "$env:MAKENSIS_PATH" installer/Kryvoryn-Portable.nsi
+          if (!(Test-Path "Kryvoryn-Portable.exe")) { throw "Переносимый EXE не был создан" }
+
+      - name: Опубликовать переносимый EXE
+        uses: actions/upload-artifact@v4
+        with:
+          name: Kryvoryn-Portable
+          path: Kryvoryn-Portable.exe
+          if-no-files-found: error
+
