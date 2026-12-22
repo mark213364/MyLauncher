@@ -158,7 +158,8 @@ jobs:
       - name: Создать установщик MyLauncher
         shell: pwsh
         run: |
-          & "$env:MAKENSIS_PATH" installer/MyLauncher.nsi
+          Push-Location installer
+          try { & "$env:MAKENSIS_PATH" MyLauncher.nsi } finally { Pop-Location }
           if (!(Test-Path "MyLauncher-Setup.exe")) { throw "Установщик не был создан" }
 
       - name: Опубликовать единый установщик
@@ -171,7 +172,8 @@ jobs:
       - name: Создать переносимый EXE Kryvoryn
         shell: pwsh
         run: |
-          & "$env:MAKENSIS_PATH" installer/Kryvoryn-Portable.nsi
+          Push-Location installer
+          try { & "$env:MAKENSIS_PATH" Kryvoryn-Portable.nsi } finally { Pop-Location }
           if (!(Test-Path "Kryvoryn-Portable.exe")) { throw "Переносимый EXE не был создан" }
 
       - name: Опубликовать переносимый EXE
