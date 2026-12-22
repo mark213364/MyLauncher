@@ -119,6 +119,26 @@ jobs:
           name: payload-windows-x64
           path: payload/x64
 
+      - name: Нормализовать каталоги payload
+        shell: pwsh
+        run: |
+          foreach ($arch in @("x86", "x64")) {
+            $root = (Resolve-Path "payload/$arch").Path
+            $exe = Get-ChildItem -Path $root -Filter "MyLauncher.exe" -File -Recurse | Select-Object -First 1
+            if (!$exe) { throw "MyLauncher.exe не найден в payload/$arch" }
+            if ($exe.Directory.FullName -ne $root) {
+              $source = $exe.Directory.FullName
+              $flat = "$root.__flat"
+              New-Item -ItemType Directory -Force $flat | Out-Null
+              Copy-Item -Path "$source/*" -Destination $flat -Recurse -Force
+              Remove-Item -Path $root -Recurse -Force
+              Move-Item -Path $flat -Destination $root
+            }
+            if (!(Test-Path "payload/$arch/MyLauncher.exe")) {
+              throw "Не удалось подготовить payload/$arch"
+            }
+          }
+
       - name: Установить и найти NSIS
         id: nsis
         shell: pwsh
