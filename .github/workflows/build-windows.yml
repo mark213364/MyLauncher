@@ -119,16 +119,26 @@ jobs:
           name: payload-windows-x64
           path: payload/x64
 
-      - name: Установить NSIS
+      - name: Установить и найти NSIS
+        id: nsis
         shell: pwsh
         run: |
           choco install nsis --no-progress -y
-          & "$env:ProgramFiles(x86)\NSIS\makensis.exe" /VERSION
+          $makensis = (Get-Command makensis.exe -ErrorAction SilentlyContinue).Source
+          if (!$makensis) {
+            $candidate = Get-ChildItem "$env:ChocolateyInstall\lib\nsis" -Filter makensis.exe -Recurse -ErrorAction SilentlyContinue | Select-Object -First 1
+            if ($candidate) { $makensis = $candidate.FullName }
+          }
+          if (!$makensis -or !(Test-Path $makensis)) {
+            throw "makensis.exe не найден после установки NSIS"
+          }
+          "MAKENSIS_PATH=$makensis" >> $env:GITHUB_ENV
+          & $makensis /VERSION
 
       - name: Создать установщик MyLauncher
         shell: pwsh
         run: |
-          & "$env:ProgramFiles(x86)\NSIS\makensis.exe" installer/MyLauncher.nsi
+          & "$env:MAKENSIS_PATH" installer/MyLauncher.nsi
           if (!(Test-Path "MyLauncher-Setup.exe")) { throw "Установщик не был создан" }
 
       - name: Опубликовать единый установщик
