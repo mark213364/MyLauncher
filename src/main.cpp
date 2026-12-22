@@ -1,4 +1,8 @@
+#ifdef Q_OS_ANDROID
+#include "androidmainwindow.h"
+#else
 #include "mainwindow.h"
+#endif
 
 #include <QApplication>
 #include <QCoreApplication>
@@ -50,8 +54,11 @@ int main(int argc, char *argv[])
     QCoreApplication::setOrganizationName("MyLauncher");
     QCoreApplication::setApplicationName("MyLauncher");
 
+#ifdef Q_OS_ANDROID
+    AndroidMainWindow window;
+#else
     MainWindow window;
+#endif
     window.show();
-
     return app.exec();
 }
