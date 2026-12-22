@@ -63,6 +63,14 @@ jobs:
           ARMV7_QT="$QT_ANDROID_ROOT/android_armv7"
           test -f "$ARM64_QT/lib/cmake/Qt6/Qt6Config.cmake"
           test -f "$ARMV7_QT/lib/cmake/Qt6/Qt6Config.cmake"
+          for component in Qt6Core Qt6Gui Qt6Widgets Qt6Network; do
+            config="$ARM64_QT/lib/cmake/$component/${component}Config.cmake"
+            if [ ! -f "$config" ]; then
+              echo "Missing Qt component config: $config"
+              find "$ARM64_QT/lib/cmake" -maxdepth 2 -name "${component}Config.cmake" -print
+              exit 1
+            fi
+          done
           cmake -S . -B build-android -GNinja \
             -DCMAKE_BUILD_TYPE=Release \
             -DCMAKE_TOOLCHAIN_FILE="$ANDROID_NDK_ROOT/build/cmake/android.toolchain.cmake" \
@@ -73,7 +81,11 @@ jobs:
             -DANDROID_SDK_ROOT="$ANDROID_SDK_ROOT" \
             -DANDROID_NDK_ROOT="$ANDROID_NDK_ROOT" \
             -DQt6_DIR="$ARM64_QT/lib/cmake/Qt6" \
-            -DCMAKE_PREFIX_PATH="$ARM64_QT;$ARMV7_QT"
+            -DQt6Core_DIR="$ARM64_QT/lib/cmake/Qt6Core" \
+            -DQt6Gui_DIR="$ARM64_QT/lib/cmake/Qt6Gui" \
+            -DQt6Widgets_DIR="$ARM64_QT/lib/cmake/Qt6Widgets" \
+            -DQt6Network_DIR="$ARM64_QT/lib/cmake/Qt6Network" \
+            -DCMAKE_PREFIX_PATH="$ARM64_QT"
 
       - name: Build APK
         run: cmake --build build-android --target apk --parallel
