@@ -38,6 +38,7 @@
 #include <QScrollArea>
 #include <QUrl>
 #include <QUrlQuery>
+#include <QTimer>
 #include <QNetworkAccessManager>
 #include <QNetworkReply>
 #include <QNetworkRequest>
@@ -828,8 +829,13 @@ MainWindow::MainWindow(QWidget *parent)
     versionManager->loadCache();
     populateMinecraftVersions();
     populatePlayVersions();
-    if (versionManager->versions().isEmpty())
-        versionManager->refresh();
+    if (versionManager->versions().isEmpty()) {
+        // Run after MainWindow finishes building its widgets: refresh() may emit
+        // refreshFinished synchronously when TLS is unavailable.
+        QTimer::singleShot(0, versionManager, [versionManager]() {
+            versionManager->refresh();
+        });
+    }
     QScrollArea *versionsScroll = new QScrollArea(root);
     versionsScroll->setWidgetResizable(true);
     versionsScroll->setFrameShape(QFrame::NoFrame);
