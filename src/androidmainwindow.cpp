@@ -48,11 +48,16 @@ AndroidMainWindow::AndroidMainWindow(QWidget *parent)
     resize(420, 820);
     setMinimumSize(300, 420);
 
-    const QString appData = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
-    minecraftDirectory = QDir(appData).filePath(".minecraft");
-    if (!QDir().mkpath(minecraftDirectory))
-        minecraftDirectory = QDir(appData).filePath("minecraft");
-    QDir().mkpath(minecraftDirectory);
+    const QStringList appDataLocations = QStandardPaths::standardLocations(QStandardPaths::AppDataLocation);
+    const QString externalAppData = appDataLocations.isEmpty()
+        ? QStandardPaths::writableLocation(QStandardPaths::AppDataLocation)
+        : appDataLocations.last();
+    minecraftDirectory = QDir(externalAppData).filePath(".minecraft");
+    if (!QDir().mkpath(minecraftDirectory)) {
+        const QString privateAppData = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
+        minecraftDirectory = QDir(privateAppData).filePath(".minecraft");
+        QDir().mkpath(minecraftDirectory);
+    }
     QSettings("MyLauncher", "MyLauncher").setValue("minecraft/directory", minecraftDirectory);
 
     QWidget *root = new QWidget(this);
