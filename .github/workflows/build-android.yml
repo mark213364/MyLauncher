@@ -90,9 +90,37 @@ jobs:
       - name: Build APK
         run: cmake --build build-android --target apk --parallel
 
-      - name: Upload APK
+      - name: Align, sign and verify APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          BUILD_TOOLS="$ANDROID_SDK_ROOT/build-tools/35.0.0"
+          INPUT_APK="$(find build-android -type f -name '*.apk' ! -name '*signed*' | head -n 1)"
+          if [ -z "$INPUT_APK" ]; then
+            echo "APK build output was not found"
+            find build-android -type f -name '*.apk' -print
+            exit 1
+          fi
+
+          mkdir -p dist
+          keytool -genkeypair -v \
+            -keystore "$RUNNER_TEMP/kryvoryn-debug.keystore" \
+            -storepass android -keypass android \
+            -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 \
+            -dname "CN=Kryvoryn Debug,O=Kryvoryn,C=US"
+
+          "$BUILD_TOOLS/zipalign" -f -p 4 "$INPUT_APK" "$RUNNER_TEMP/kryvoryn-aligned.apk"
+          "$BUILD_TOOLS/apksigner" sign \
+            --ks "$RUNNER_TEMP/kryvoryn-debug.keystore" \
+            --ks-key-alias androiddebugkey \
+            --ks-pass pass:android --key-pass pass:android \
+            --out dist/MyLauncher.apk "$RUNNER_TEMP/kryvoryn-aligned.apk"
+          "$BUILD_TOOLS/apksigner" verify --verbose --print-certs dist/MyLauncher.apk
+          "$BUILD_TOOLS/zipalign" -c -p 4 dist/MyLauncher.apk
+
+      - name: Upload signed APK
         uses: actions/upload-artifact@v4
         with:
-          name: MyLauncher-Android-arm64-armv7
-          path: build-android/**/*.apk
+          name: Kryvoryn-Android-signed
+          path: dist/MyLauncher.apk
           if-no-files-found: error
