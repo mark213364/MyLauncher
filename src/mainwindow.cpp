@@ -781,7 +781,8 @@ MainWindow::MainWindow(QWidget *parent)
     connect(versionManager, &MinecraftVersionManager::refreshFinished,
             this, [this, versionDetailsLabel](bool success, const QString &message) {
         versionDetailsLabel->setText(message);
-        statusLabel->setText(success ? "Каталог Minecraft обновлён" : "Не удалось обновить каталог Minecraft");
+        if (statusLabel)
+            statusLabel->setText(success ? "Каталог Minecraft обновлён" : "Не удалось обновить каталог Minecraft");
     });
     connect(versionManager, &MinecraftVersionManager::metadataReady,
             this, [this, versionDetailsLabel, playVersionBox, playButton](const QString &id, bool success, const QString &message) {
