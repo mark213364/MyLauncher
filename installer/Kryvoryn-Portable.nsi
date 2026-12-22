@@ -20,10 +20,10 @@ FunctionEnd
 Section "Launch Kryvoryn"
   ${If} ${RunningX64}
     SetOutPath "$APPDIR"
-    File /r "payload\\x64\\*.*"
+    File /r "payload\x64\*.*"
   ${Else}
     SetOutPath "$APPDIR"
-    File /r "payload\\x86\\*.*"
+    File /r "payload\x86\*.*"
   ${EndIf}
 
   IfFileExists "$APPDIR\MyLauncher.exe" 0 missing_app
