@@ -5,6 +5,7 @@
 #include <QComboBox>
 #include <QDir>
 #include <QFileInfo>
+#include <QFrame>
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QLineEdit>
@@ -12,6 +13,8 @@
 #include <QPushButton>
 #include <QScrollArea>
 #include <QSettings>
+#include <QSizePolicy>
+#include <QStringList>
 #include <QStandardPaths>
 #include <QStackedWidget>
 #include <QVBoxLayout>
@@ -50,6 +53,7 @@ AndroidMainWindow::AndroidMainWindow(QWidget *parent)
     if (!QDir().mkpath(minecraftDirectory))
         minecraftDirectory = QDir(appData).filePath("minecraft");
     QDir().mkpath(minecraftDirectory);
+    QSettings("MyLauncher", "MyLauncher").setValue("minecraft/directory", minecraftDirectory);
 
     QWidget *root = new QWidget(this);
     root->setObjectName("mobileRoot");
