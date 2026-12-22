@@ -12,6 +12,8 @@ set(MYLAUNCHER_SOURCES
     src/main.cpp
     src/mainwindow.cpp
     src/mainwindow.h
+    src/androidmainwindow.cpp
+    src/androidmainwindow.h
     src/systeminfo.cpp
     src/systeminfo.h
     src/javamanager.cpp
@@ -27,7 +29,6 @@ set(MYLAUNCHER_SOURCES
 )
 
 if(ANDROID)
-    # Qt 6 is required for the supported CMake-based Android packaging workflow.
     find_package(Qt6 6.8 REQUIRED COMPONENTS Widgets Network)
     qt_add_executable(MyLauncher MANUAL_FINALIZATION ${MYLAUNCHER_SOURCES})
     target_link_libraries(MyLauncher PRIVATE Qt6::Widgets Qt6::Network)
@@ -42,8 +43,6 @@ if(ANDROID)
     )
     qt_finalize_executable(MyLauncher)
 else()
-    # Qt 5.12 is intentionally retained for legacy Windows compatibility,
-    # including the planned Windows 7 SP1 x86 build.
     find_package(Qt5 5.12 REQUIRED COMPONENTS Widgets Network)
     add_executable(MyLauncher WIN32 ${MYLAUNCHER_SOURCES})
     target_link_libraries(MyLauncher PRIVATE Qt5::Widgets Qt5::Network)
